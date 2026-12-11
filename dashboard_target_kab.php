@@ -786,7 +786,9 @@ require_once 'header.php';
         <?php endif; ?>
       </div>
       <div class="card-body" style="overflow-x:auto">
-        <canvas id="chartKom"></canvas>
+        <div id="chartKomWrap">
+          <canvas id="chartKom"></canvas>
+        </div>
       </div>
     </div>
   </div>
@@ -1114,6 +1116,7 @@ $extraJS = '
 
   // ── Chart 2: Capaian vs Target per Komoditas ────────────────────────────────
   const ctxKom = document.getElementById("chartKom");
+  const wrapKom = document.getElementById("chartKomWrap");
   if (!ctxKom || !komTop.labels.length) return;
 
   function buildKomDatasets(d) {
@@ -1123,12 +1126,14 @@ $extraJS = '
     ];
   }
 
-  function chartHeight(nLabels) {
-    return Math.max(220, nLabels * 36);
+  function setKomHeight(nLabels) {
+    var h = Math.max(220, nLabels * 36);
+    wrapKom.style.height = h + "px";
+    wrapKom.style.position = "relative";
   }
 
-  // Set tinggi canvas sesuai jumlah label awal
-  ctxKom.height = chartHeight(komTop.labels.length);
+  // Set tinggi awal
+  setKomHeight(komTop.labels.length);
 
   const komChart = new Chart(ctxKom, {
     type: "bar",
@@ -1153,11 +1158,11 @@ $extraJS = '
     btnAll.addEventListener("click", function() {
       showingAll = !showingAll;
       var d = showingAll ? komAll : komTop;
+      setKomHeight(d.labels.length);
       komChart.data.labels   = d.labels;
       komChart.data.datasets = buildKomDatasets(d);
       komChart.update();
-      ctxKom.height = chartHeight(d.labels.length);
-      ctxKom.parentElement.style.minHeight = chartHeight(d.labels.length) + "px";
+      komChart.resize();
       btnAll.innerHTML = showingAll
         ? "<i class=\"bi bi-arrows-collapse me-1\"></i>Tampilkan Top 10"
         : "<i class=\"bi bi-arrows-expand me-1\"></i>Tampilkan semua";

@@ -1,0 +1,712 @@
+<?php
+require_once 'config.php';
+$pageTitle = 'Capaian vs Target per Kabupaten';
+$db = getDB();
+
+$tahun_filter = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
+$kab_filter   = isset($_GET['kab_id']) ? (int) $_GET['kab_id'] : 0;
+$kat_filter   = isset($_GET['kat_id']) ? (int) $_GET['kat_id'] : 0;
+
+// ─── Daftar filter ────────────────────────────────────────────────────────────
+$kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
+$kab_rows       = $kabupaten_list ? $kabupaten_list->fetch_all(MYSQLI_ASSOC) : [];
+
+$kat_list = $db->query("SELECT id, nama_kategori FROM kategori_produk ORDER BY nama_kategori");
+$kat_rows = $kat_list ? $kat_list->fetch_all(MYSQLI_ASSOC) : [];
+
+$tahun_list = $db->query("
+    SELECT DISTINCT y FROM (
+        SELECT DISTINCT CAST(tahun AS UNSIGNED) y FROM data_nte
+        UNION
+        SELECT DISTINCT tahun y FROM target_nte
+    ) t ORDER BY y DESC
+");
+$tahun_rows = $tahun_list ? $tahun_list->fetch_all(MYSQLI_ASSOC) : [];
+
+// ─── WHERE conditions ─────────────────────────────────────────────────────────
+$kab_cond_d = $kab_filter ? "AND d.kabupaten_id = $kab_filter" : "";
+$kab_cond_p = $kab_filter ? "AND p.kabupaten_id = $kab_filter" : "";
+$kat_cond_d = $kat_filter ? "AND COALESCE(jp.kategori_id, d.kategori_id) = $kat_filter" : "";
+$kat_cond_t = $kat_filter ? "AND COALESCE(jp2.kategori_id, 0) = $kat_filter" : "";
+
+// ─── Semua kabupaten dengan target & capaian ────────────────────────────────
+// Gabung data_nte (capaian) + target_nte (target) per kabupaten per komoditas.
+// Komoditas (jenis_produk) dijadikan baris; kabupaten dijadikan kolom.
+
+// Daftar kabupaten yang punya target atau capaian di tahun ini
+$kab_active_q = $db->query("
+    SELECT DISTINCT k.id, k.nama_kabupaten
+    FROM kabupaten k
+    WHERE k.id IN (
+        SELECT DISTINCT p.kabupaten_id FROM target_nte t
+        JOIN penyuluh p ON t.penyuluh_id = p.id
+        WHERE t.tahun = $tahun_filter
+        UNION
+        SELECT DISTINCT d.kabupaten_id FROM data_nte d
+        WHERE CAST(d.tahun AS UNSIGNED) = $tahun_filter
+    )
+    " . ($kab_filter ? "AND k.id = $kab_filter" : "") . "
+    ORDER BY k.nama_kabupaten
+");
+$kab_active = $kab_active_q ? $kab_active_q->fetch_all(MYSQLI_ASSOC) : [];
+
+// ─── Realisasi (capaian) per kabupaten per jenis produk ──────────────────────
+$real_q = $db->query("
+    SELECT
+        k.id  AS kab_id,
+        k.nama_kabupaten,
+        COALESCE(jp.id, 0) AS produk_id,
+        COALESCE(jp.nama_produk, kp2.nama_kategori, 'Lainnya') AS nama_produk,
+        kp2.nama_kategori,
+        SUM(d.nte_kth) AS realisasi
+    FROM data_nte d
+    JOIN kabupaten k ON d.kabupaten_id = k.id
+    LEFT JOIN jenis_produk jp ON d.jenis_produk_id = jp.id
+    LEFT JOIN kategori_produk kp2 ON COALESCE(jp.kategori_id, d.kategori_id) = kp2.id
+    WHERE CAST(d.tahun AS UNSIGNED) = $tahun_filter
+      $kab_cond_d $kat_cond_d
+    GROUP BY k.id, k.nama_kabupaten, jp.id, jp.nama_produk, kp2.nama_kategori
+");
+
+// ─── Target per kabupaten per jenis produk ───────────────────────────────────
+$target_q = $db->query("
+    SELECT
+        k.id  AS kab_id,
+        k.nama_kabupaten,
+        COALESCE(jp2.id, 0) AS produk_id,
+        COALESCE(jp2.nama_produk, 'Semua Produk') AS nama_produk,
+        kp2.nama_kategori,
+        SUM(t.target_nte) AS target
+    FROM target_nte t
+    JOIN penyuluh p ON t.penyuluh_id = p.id
+    JOIN kabupaten k ON p.kabupaten_id = k.id
+    LEFT JOIN jenis_produk jp2 ON t.jenis_produk_id = jp2.id
+    LEFT JOIN kategori_produk kp2 ON jp2.kategori_id = kp2.id
+    WHERE t.tahun = $tahun_filter
+      $kab_cond_p $kat_cond_t
+    GROUP BY k.id, k.nama_kabupaten, jp2.id, jp2.nama_produk, kp2.nama_kategori
+");
+
+// ─── Susun data ke matrix [produk][kab] ──────────────────────────────────────
+$realisasi_matrix = []; // [produk_key][kab_id] = nilai
+$target_matrix    = [];
+$produk_map       = []; // produk_key => nama_produk
+$produk_kat_map   = []; // produk_key => nama_kategori
+
+function produk_key(int $produk_id, string $nama_produk): string {
+    // Gunakan nama produk (lowercase) sebagai kunci agar target & realisasi bisa dicocokkan
+    // meski ID berbeda (karena matching fuzzy saat import).
+    return strtolower(trim($nama_produk));
+}
+
+if ($real_q) {
+    while ($r = $real_q->fetch_assoc()) {
+        $pk = produk_key((int)$r['produk_id'], $r['nama_produk']);
+        $realisasi_matrix[$pk][(int)$r['kab_id']] = (float)$r['realisasi'];
+        $produk_map[$pk] = $r['nama_produk'];
+        $produk_kat_map[$pk] = $r['nama_kategori'] ?? '';
+    }
+}
+
+if ($target_q) {
+    while ($r = $target_q->fetch_assoc()) {
+        $pk = produk_key((int)$r['produk_id'], $r['nama_produk']);
+        $target_matrix[$pk][(int)$r['kab_id']] = (float)$r['target'];
+        if (!isset($produk_map[$pk])) {
+            $produk_map[$pk] = $r['nama_produk'];
+            $produk_kat_map[$pk] = $r['nama_kategori'] ?? '';
+        }
+    }
+}
+
+// Sort produk berdasarkan nama
+ksort($produk_map);
+
+// ─── Grand Total per kabupaten ────────────────────────────────────────────────
+$grand_real = [];
+$grand_tgt  = [];
+foreach ($kab_active as $kab) {
+    $kid = (int)$kab['id'];
+    $grand_real[$kid] = 0;
+    $grand_tgt[$kid]  = 0;
+}
+foreach ($produk_map as $pk => $pnama) {
+    foreach ($kab_active as $kab) {
+        $kid = (int)$kab['id'];
+        $grand_real[$kid] += $realisasi_matrix[$pk][$kid] ?? 0;
+        $grand_tgt[$kid]  += $target_matrix[$pk][$kid] ?? 0;
+    }
+}
+
+// ─── Summary cards ───────────────────────────────────────────────────────────
+$total_target   = array_sum($grand_tgt);
+$total_realisasi = array_sum($grand_real);
+$pct_total = $total_target > 0 ? ($total_realisasi / $total_target) * 100 : 0;
+$total_kab_punya_target = count(array_filter($grand_tgt, fn($v) => $v > 0));
+
+// ─── Data untuk chart capaian vs target per kabupaten ────────────────────────
+$chart_kab_labels  = [];
+$chart_kab_target  = [];
+$chart_kab_real    = [];
+foreach ($kab_active as $kab) {
+    $kid = (int)$kab['id'];
+    $chart_kab_labels[] = $kab['nama_kabupaten'];
+    $chart_kab_target[] = round(($grand_tgt[$kid] ?? 0) / 1e6, 2);  // dalam juta
+    $chart_kab_real[]   = round(($grand_real[$kid] ?? 0) / 1e6, 2);
+}
+
+// ─── Data untuk chart capaian per komoditas (semua kab digabung) ──────────────
+$chart_kom_labels  = [];
+$chart_kom_target  = [];
+$chart_kom_real    = [];
+foreach ($produk_map as $pk => $pnama) {
+    $r_sum = array_sum($realisasi_matrix[$pk] ?? []);
+    $t_sum = array_sum($target_matrix[$pk] ?? []);
+    if ($r_sum > 0 || $t_sum > 0) {
+        $chart_kom_labels[] = $pnama;
+        $chart_kom_target[] = round($t_sum / 1e6, 2);
+        $chart_kom_real[]   = round($r_sum / 1e6, 2);
+    }
+}
+
+function fmt_rp(float $v): string {
+    if ($v == 0) return '<span class="text-muted">-</span>';
+    if ($v >= 1_000_000_000) return 'Rp ' . number_format($v / 1_000_000_000, 2, ',', '.') . ' M';
+    if ($v >= 1_000_000)     return 'Rp ' . number_format($v / 1_000_000, 1, ',', '.') . ' Jt';
+    return 'Rp ' . number_format($v, 0, ',', '.');
+}
+
+function pct_color(float $pct): string {
+    if ($pct >= 100) return 'success';
+    if ($pct >= 75)  return 'info';
+    if ($pct >= 50)  return 'warning';
+    return 'danger';
+}
+
+function pct_bar_color(float $pct): string {
+    if ($pct >= 100) return '#1e6f5c';
+    if ($pct >= 75)  return '#29a882';
+    if ($pct >= 50)  return '#ffc107';
+    return '#dc3545';
+}
+
+require_once 'header.php';
+?>
+
+<!-- Filter bar -->
+<div class="card mb-4">
+  <div class="card-body py-3">
+    <form method="GET" class="row g-2 align-items-end">
+      <div class="col-6 col-md-3">
+        <label class="form-label mb-1" style="font-size:12px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.4px">Tahun</label>
+        <select name="tahun" class="form-select form-select-sm">
+          <?php if (empty($tahun_rows)): ?>
+            <option value="<?= date('Y') ?>"><?= date('Y') ?></option>
+          <?php else: foreach ($tahun_rows as $ty): ?>
+            <option value="<?= (int)$ty['y'] ?>" <?= ((int)$ty['y'] === $tahun_filter) ? 'selected' : '' ?>>
+              <?= (int)$ty['y'] ?>
+            </option>
+          <?php endforeach; endif; ?>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label mb-1" style="font-size:12px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.4px">Kabupaten</label>
+        <select name="kab_id" class="form-select form-select-sm">
+          <option value="">Semua Kabupaten</option>
+          <?php foreach ($kab_rows as $k): ?>
+            <option value="<?= (int)$k['id'] ?>" <?= ((int)$k['id'] === $kab_filter) ? 'selected' : '' ?>>
+              <?= h($k['nama_kabupaten']) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label mb-1" style="font-size:12px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.4px">Kategori</label>
+        <select name="kat_id" class="form-select form-select-sm">
+          <option value="">Semua Kategori</option>
+          <?php foreach ($kat_rows as $k): ?>
+            <option value="<?= (int)$k['id'] ?>" <?= ((int)$k['id'] === $kat_filter) ? 'selected' : '' ?>>
+              <?= h($k['nama_kategori']) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <button type="submit" class="btn btn-primary btn-sm w-100">
+          <i class="bi bi-funnel-fill me-1"></i>Terapkan Filter
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="stat-label">Total Target NTE</div>
+          <div class="stat-value" style="font-size:1.1rem"><?= $total_target > 0 ? 'Rp ' . number_format($total_target / 1e9, 3, ',', '.') . ' M' : 'Rp 0' ?></div>
+        </div>
+        <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-bullseye text-success"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="stat-label">Total Capaian NTE</div>
+          <div class="stat-value" style="font-size:1.1rem"><?= $total_realisasi > 0 ? 'Rp ' . number_format($total_realisasi / 1e9, 3, ',', '.') . ' M' : 'Rp 0' ?></div>
+        </div>
+        <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-graph-up-arrow text-success"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="stat-label">Persentase Capaian</div>
+          <?php $pct_cls = pct_color($pct_total); ?>
+          <div class="stat-value text-<?= $pct_cls ?>" style="font-size:1.3rem"><?= number_format($pct_total, 1, ',', '.') ?>%</div>
+        </div>
+        <div class="stat-icon" style="background:<?= $pct_total >= 100 ? '#e8f5f1' : ($pct_total >= 75 ? '#cff4fc' : ($pct_total >= 50 ? '#fff3cd' : '#f8d7da')) ?>">
+          <i class="bi bi-pie-chart-fill text-<?= $pct_cls ?>"></i>
+        </div>
+      </div>
+      <div class="mt-2">
+        <div class="progress" style="height:5px;border-radius:4px">
+          <div class="progress-bar bg-<?= $pct_cls ?>" style="width:<?= min(100, $pct_total) ?>%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="stat-card">
+      <div class="d-flex align-items-center justify-content-between">
+        <div>
+          <div class="stat-label">Kabupaten Punya Target</div>
+          <div class="stat-value"><?= $total_kab_punya_target ?></div>
+        </div>
+        <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-geo-alt-fill text-success"></i></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<?php if (empty($kab_active)): ?>
+<div class="alert alert-info">
+  <i class="bi bi-info-circle-fill me-2"></i>
+  Belum ada data target maupun capaian untuk tahun <strong><?= $tahun_filter ?></strong>
+  <?= $kab_filter ? 'di kabupaten yang dipilih' : '' ?>.
+  Silakan import data atau tambahkan target terlebih dahulu.
+</div>
+<?php else: ?>
+
+<!-- Charts -->
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-header py-3 d-flex align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
+        <i class="bi bi-bar-chart-grouped text-success me-1"></i>
+        <strong style="font-size:14px">Capaian vs Target per Kabupaten</strong>
+        <span class="ms-auto badge bg-light text-muted border" style="font-size:11px"><?= $tahun_filter ?></span>
+      </div>
+      <div class="card-body">
+        <canvas id="chartKab" height="<?= max(220, count($kab_active) * 48) ?>"></canvas>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card h-100">
+      <div class="card-header py-3 d-flex align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
+        <i class="bi bi-bar-chart text-success me-1"></i>
+        <strong style="font-size:14px">Capaian vs Target per Komoditas</strong>
+        <span class="ms-auto badge bg-light text-muted border" style="font-size:11px"><?= $tahun_filter ?></span>
+      </div>
+      <div class="card-body" style="overflow-x:auto">
+        <canvas id="chartKom" height="<?= max(220, count($chart_kom_labels) * 32) ?>"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Tabel Matrix: Komoditas × Kabupaten ─────────────────────────────── -->
+<div class="card mb-4">
+  <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
+    <i class="bi bi-table text-success me-1"></i>
+    <strong style="font-size:14px">Rincian Capaian vs Target per Komoditas per Kabupaten</strong>
+    <span class="ms-auto text-muted" style="font-size:12px">
+      Tahun <?= $tahun_filter ?><?= $kab_filter ? ' — ' . h($kab_rows[array_search($kab_filter, array_column($kab_rows, 'id'))]['nama_kabupaten'] ?? '') : '' ?>
+    </span>
+    <div class="d-flex gap-2 flex-wrap ms-2">
+      <span class="badge" style="background:#e8f5f1;color:#1e6f5c;font-size:11px"><i class="bi bi-circle-fill me-1" style="font-size:7px"></i>Target</span>
+      <span class="badge" style="background:#1e6f5c;color:#fff;font-size:11px"><i class="bi bi-circle-fill me-1" style="font-size:7px"></i>Capaian</span>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <div style="overflow-x:auto">
+      <table class="table table-hover mb-0" id="tabelMatrix" style="font-size:13px;min-width:700px">
+        <thead>
+          <tr style="background:#f8fafc">
+            <th rowspan="2" class="align-middle" style="font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;padding:10px 14px;border-bottom:2px solid #e2e8f0;min-width:160px;position:sticky;left:0;background:#f8fafc;z-index:2">
+              Komoditas
+            </th>
+            <?php foreach ($kab_active as $kab): ?>
+            <th colspan="3" class="text-center" style="font-size:11px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;padding:8px 6px;border-bottom:1px solid #e2e8f0;min-width:200px">
+              <?= h($kab['nama_kabupaten']) ?>
+            </th>
+            <?php endforeach; ?>
+            <th colspan="3" class="text-center" style="font-size:11px;font-weight:700;color:#fff;background:#1e6f5c;padding:8px 6px;border-bottom:1px solid #175a4a;min-width:200px">
+              Total
+            </th>
+          </tr>
+          <tr style="background:#f8fafc">
+            <?php foreach ($kab_active as $kab): ?>
+            <th class="text-end" style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;min-width:90px">Target</th>
+            <th class="text-end" style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;min-width:90px">Capaian</th>
+            <th class="text-center" style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;min-width:60px">%</th>
+            <?php endforeach; ?>
+            <th class="text-end" style="font-size:10px;color:#e2e8f0;background:#1e6f5c;padding:6px 6px;border-bottom:2px solid #175a4a;min-width:90px">Target</th>
+            <th class="text-end" style="font-size:10px;color:#e2e8f0;background:#1e6f5c;padding:6px 6px;border-bottom:2px solid #175a4a;min-width:90px">Capaian</th>
+            <th class="text-center" style="font-size:10px;color:#e2e8f0;background:#1e6f5c;padding:6px 6px;border-bottom:2px solid #175a4a;min-width:60px">%</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php
+          $row_no = 0;
+          foreach ($produk_map as $pk => $pnama):
+            // Hitung total baris
+            $baris_real_total = 0;
+            $baris_tgt_total  = 0;
+            foreach ($kab_active as $kab) {
+                $kid = (int)$kab['id'];
+                $baris_real_total += $realisasi_matrix[$pk][$kid] ?? 0;
+                $baris_tgt_total  += $target_matrix[$pk][$kid] ?? 0;
+            }
+            // Hanya tampilkan baris yang ada nilai
+            if ($baris_real_total == 0 && $baris_tgt_total == 0) continue;
+            $row_no++;
+            $baris_pct = $baris_tgt_total > 0 ? ($baris_real_total / $baris_tgt_total) * 100 : ($baris_real_total > 0 ? 999 : 0);
+          ?>
+          <tr class="<?= ($row_no % 2 == 0) ? '' : '' ?>" style="<?= ($row_no % 2 == 0) ? 'background:#fafbfc' : '' ?>">
+            <td style="position:sticky;left:0;background:<?= ($row_no % 2 == 0) ? '#fafbfc' : '#fff' ?>;z-index:1;padding:9px 14px;border-bottom:1px solid #f0f0f0">
+              <div style="font-weight:600;color:#2d3748"><?= h($pnama) ?></div>
+              <?php if ($produk_kat_map[$pk]): ?>
+              <div style="font-size:11px;color:#a0aec0"><?= h($produk_kat_map[$pk]) ?></div>
+              <?php endif; ?>
+            </td>
+            <?php foreach ($kab_active as $kab):
+              $kid  = (int)$kab['id'];
+              $real = $realisasi_matrix[$pk][$kid] ?? 0;
+              $tgt  = $target_matrix[$pk][$kid] ?? 0;
+              $pct  = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
+              $has_data = $real > 0 || $tgt > 0;
+            ?>
+            <td class="text-end" style="padding:9px 6px;border-bottom:1px solid #f0f0f0;color:#4a5568;white-space:nowrap">
+              <?= $tgt > 0 ? fmt_rp($tgt) : '<span class="text-muted" style="font-size:11px">-</span>' ?>
+            </td>
+            <td class="text-end" style="padding:9px 6px;border-bottom:1px solid #f0f0f0;white-space:nowrap;<?= $real > 0 ? 'color:#1e6f5c;font-weight:600' : '' ?>">
+              <?= $real > 0 ? fmt_rp($real) : '<span class="text-muted" style="font-size:11px">-</span>' ?>
+            </td>
+            <td class="text-center" style="padding:9px 6px;border-bottom:1px solid #f0f0f0">
+              <?php if ($has_data): ?>
+                <?php $pc = pct_color($pct); $pp = min(100, $pct); ?>
+                <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+                  <span class="badge bg-<?= $pc ?>" style="font-size:10px;padding:2px 5px">
+                    <?= $pct >= 999 ? '&infin;' : number_format($pct, 0) . '%' ?>
+                  </span>
+                  <div class="progress" style="width:52px;height:4px;border-radius:2px">
+                    <div class="progress-bar bg-<?= $pc ?>" style="width:<?= $pp ?>%"></div>
+                  </div>
+                </div>
+              <?php else: ?>
+                <span class="text-muted" style="font-size:11px">-</span>
+              <?php endif; ?>
+            </td>
+            <?php endforeach; ?>
+
+            <!-- Kolom total baris -->
+            <td class="text-end" style="padding:9px 6px;border-bottom:1px solid #e2e8f0;background:#f0faf6;color:#2d3748;font-weight:600;white-space:nowrap">
+              <?= $baris_tgt_total > 0 ? fmt_rp($baris_tgt_total) : '<span class="text-muted" style="font-size:11px">-</span>' ?>
+            </td>
+            <td class="text-end" style="padding:9px 6px;border-bottom:1px solid #e2e8f0;background:#f0faf6;color:#1e6f5c;font-weight:700;white-space:nowrap">
+              <?= $baris_real_total > 0 ? fmt_rp($baris_real_total) : '<span class="text-muted" style="font-size:11px">-</span>' ?>
+            </td>
+            <td class="text-center" style="padding:9px 6px;border-bottom:1px solid #e2e8f0;background:#f0faf6">
+              <?php if ($baris_real_total > 0 || $baris_tgt_total > 0): ?>
+                <?php $pc = pct_color($baris_pct); $pp = min(100, $baris_pct); ?>
+                <div style="display:flex;flex-direction:column;align-items:center;gap:3px">
+                  <span class="badge bg-<?= $pc ?>" style="font-size:10px;padding:2px 5px">
+                    <?= $baris_pct >= 999 ? '&infin;' : number_format($baris_pct, 0) . '%' ?>
+                  </span>
+                  <div class="progress" style="width:52px;height:4px;border-radius:2px">
+                    <div class="progress-bar bg-<?= $pc ?>" style="width:<?= $pp ?>%"></div>
+                  </div>
+                </div>
+              <?php else: ?>
+                <span class="text-muted" style="font-size:11px">-</span>
+              <?php endif; ?>
+            </td>
+          </tr>
+          <?php endforeach; ?>
+        </tbody>
+        <tfoot>
+          <tr style="background:#1e6f5c">
+            <td style="padding:10px 14px;font-weight:700;color:#fff;font-size:13px;position:sticky;left:0;background:#1e6f5c;z-index:1">
+              <i class="bi bi-sigma me-1"></i> Grand Total
+            </td>
+            <?php
+            $gt_tgt_all  = 0;
+            $gt_real_all = 0;
+            foreach ($kab_active as $kab):
+                $kid = (int)$kab['id'];
+                $gt  = $grand_tgt[$kid]  ?? 0;
+                $gr  = $grand_real[$kid] ?? 0;
+                $gt_tgt_all  += $gt;
+                $gt_real_all += $gr;
+                $gp = $gt > 0 ? ($gr / $gt) * 100 : ($gr > 0 ? 999 : 0);
+            ?>
+            <td class="text-end" style="padding:10px 6px;color:#a7f3d0;font-weight:600;white-space:nowrap">
+              <?= $gt > 0 ? 'Rp ' . number_format($gt / 1e6, 1, ',', '.') . ' Jt' : '-' ?>
+            </td>
+            <td class="text-end" style="padding:10px 6px;color:#fff;font-weight:700;white-space:nowrap">
+              <?= $gr > 0 ? 'Rp ' . number_format($gr / 1e6, 1, ',', '.') . ' Jt' : '-' ?>
+            </td>
+            <td class="text-center" style="padding:10px 6px">
+              <?php $gpc = pct_color($gp); ?>
+              <span class="badge bg-<?= $gpc ?>" style="font-size:10px">
+                <?= $gp >= 999 ? '&infin;' : number_format($gp, 0) . '%' ?>
+              </span>
+            </td>
+            <?php endforeach; ?>
+            <?php
+                $final_pct = $gt_tgt_all > 0 ? ($gt_real_all / $gt_tgt_all) * 100 : 0;
+                $fpc = pct_color($final_pct);
+            ?>
+            <td class="text-end" style="padding:10px 6px;color:#a7f3d0;font-weight:700;white-space:nowrap;background:#175a4a">
+              Rp <?= number_format($gt_tgt_all / 1e9, 3, ',', '.') ?> M
+            </td>
+            <td class="text-end" style="padding:10px 6px;color:#fff;font-weight:700;white-space:nowrap;background:#175a4a">
+              Rp <?= number_format($gt_real_all / 1e9, 3, ',', '.') ?> M
+            </td>
+            <td class="text-center" style="padding:10px 6px;background:#175a4a">
+              <span class="badge bg-<?= $fpc ?>"><?= number_format($final_pct, 0) ?>%</span>
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ─── Tabel Ringkasan per Kabupaten ───────────────────────────────────── -->
+<div class="card mb-4">
+  <div class="card-header py-3" style="background:#fff;border-bottom:1px solid #f0f0f0">
+    <strong style="font-size:14px"><i class="bi bi-geo-alt-fill text-success me-2"></i>Ringkasan Capaian per Kabupaten</strong>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0" style="font-size:13px">
+      <thead>
+        <tr style="background:#f8fafc">
+          <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 16px;border-bottom:2px solid #e2e8f0">No</th>
+          <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 14px;border-bottom:2px solid #e2e8f0">Kabupaten</th>
+          <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 14px;border-bottom:2px solid #e2e8f0">Target NTE</th>
+          <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 14px;border-bottom:2px solid #e2e8f0">Realisasi NTE</th>
+          <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 14px;border-bottom:2px solid #e2e8f0">Selisih</th>
+          <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 14px;border-bottom:2px solid #e2e8f0;min-width:160px">Progress</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php $no = 0; foreach ($kab_active as $kab):
+          $kid  = (int)$kab['id'];
+          $tgt  = $grand_tgt[$kid]  ?? 0;
+          $real = $grand_real[$kid] ?? 0;
+          $sls  = $real - $tgt;
+          $pct  = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
+          $pc   = pct_color($pct);
+          $no++;
+        ?>
+        <tr>
+          <td style="padding:11px 16px;color:#a0aec0"><?= $no ?></td>
+          <td style="padding:11px 14px">
+            <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kid ?>&kat_id=<?= $kat_filter ?>"
+               style="font-weight:600;color:#2d3748;text-decoration:none">
+              <?= h($kab['nama_kabupaten']) ?>
+            </a>
+          </td>
+          <td class="text-end" style="padding:11px 14px;color:#4a5568;font-weight:500">
+            <?= $tgt > 0 ? 'Rp ' . number_format($tgt, 0, ',', '.') : '<span class="text-muted">-</span>' ?>
+          </td>
+          <td class="text-end" style="padding:11px 14px;font-weight:600;color:<?= $real > 0 ? '#1e6f5c' : '#a0aec0' ?>">
+            <?= $real > 0 ? 'Rp ' . number_format($real, 0, ',', '.') : '<span class="text-muted">-</span>' ?>
+          </td>
+          <td class="text-end" style="padding:11px 14px;font-weight:600;color:<?= $sls >= 0 ? '#1e6f5c' : '#dc3545' ?>">
+            <?= $tgt > 0 || $real > 0 ? ($sls >= 0 ? '+' : '') . 'Rp ' . number_format($sls, 0, ',', '.') : '<span class="text-muted">-</span>' ?>
+          </td>
+          <td style="padding:11px 14px">
+            <div class="d-flex align-items-center gap-2">
+              <div class="flex-grow-1">
+                <div class="progress" style="height:8px;border-radius:4px;background:#f0f4f8">
+                  <div class="progress-bar" style="width:<?= min(100, $pct) ?>%;background:<?= pct_bar_color($pct) ?>;border-radius:4px"></div>
+                </div>
+              </div>
+              <span style="font-size:12px;font-weight:700;color:<?= pct_bar_color($pct) ?>;min-width:42px;text-align:right">
+                <?= $pct >= 999 ? '&infin;' : number_format($pct, 1, ',', '.') ?>%
+              </span>
+            </div>
+          </td>
+        </tr>
+        <?php endforeach; ?>
+      </tbody>
+      <tfoot>
+        <tr style="background:#1e6f5c">
+          <td colspan="2" style="padding:10px 16px;font-weight:700;color:#fff">Grand Total</td>
+          <td class="text-end" style="padding:10px 14px;color:#a7f3d0;font-weight:600">
+            Rp <?= number_format($total_target, 0, ',', '.') ?>
+          </td>
+          <td class="text-end" style="padding:10px 14px;color:#fff;font-weight:700">
+            Rp <?= number_format($total_realisasi, 0, ',', '.') ?>
+          </td>
+          <td class="text-end" style="padding:10px 14px;font-weight:700;color:<?= ($total_realisasi - $total_target) >= 0 ? '#a7f3d0' : '#fca5a5' ?>">
+            <?= (($total_realisasi - $total_target) >= 0 ? '+' : '') . 'Rp ' . number_format($total_realisasi - $total_target, 0, ',', '.') ?>
+          </td>
+          <td style="padding:10px 14px">
+            <div class="d-flex align-items-center gap-2">
+              <div class="flex-grow-1">
+                <div class="progress" style="height:8px;border-radius:4px;background:rgba(255,255,255,.2)">
+                  <div class="progress-bar bg-white" style="width:<?= min(100, $pct_total) ?>%;border-radius:4px"></div>
+                </div>
+              </div>
+              <span style="font-size:13px;font-weight:700;color:#fff;min-width:48px;text-align:right">
+                <?= number_format($pct_total, 1, ',', '.') ?>%
+              </span>
+            </div>
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</div>
+
+<?php endif; // end if kab_active not empty ?>
+
+<?php
+$extraJS = '
+<script>
+(function() {
+  const kabelLabels  = ' . json_encode($chart_kab_labels) . ';
+  const kabelTarget  = ' . json_encode($chart_kab_target) . ';
+  const kabelReal    = ' . json_encode($chart_kab_real) . ';
+  const komLabels    = ' . json_encode($chart_kom_labels) . ';
+  const komTarget    = ' . json_encode($chart_kom_target) . ';
+  const komReal      = ' . json_encode($chart_kom_real) . ';
+
+  const primary  = "#1e6f5c";
+  const accent   = "#29a882";
+  const faint    = "rgba(30,111,92,0.18)";
+
+  const tooltipFn = function(context) {
+    const v = context.parsed.x ?? context.parsed.y;
+    return context.dataset.label + ": Rp " + v.toLocaleString("id-ID", {minimumFractionDigits:2}) + " Jt";
+  };
+
+  // Chart 1: Capaian vs Target per Kabupaten (horizontal bar)
+  const ctxKab = document.getElementById("chartKab");
+  if (ctxKab && kabelLabels.length) {
+    new Chart(ctxKab, {
+      type: "bar",
+      data: {
+        labels: kabelLabels,
+        datasets: [
+          {
+            label: "Target",
+            data: kabelTarget,
+            backgroundColor: faint,
+            borderColor: primary,
+            borderWidth: 1.5,
+            borderRadius: 4,
+          },
+          {
+            label: "Capaian",
+            data: kabelReal,
+            backgroundColor: primary,
+            borderColor: primary,
+            borderWidth: 0,
+            borderRadius: 4,
+          },
+        ]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "top", labels: { font: {size:12}, boxWidth:12, padding:14 } },
+          tooltip: { callbacks: { label: tooltipFn } }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { callback: v => "Rp " + v + " Jt", font:{size:11} },
+            grid: { color: "#f0f4f8" }
+          },
+          y: { ticks: { font:{size:12} }, grid: { display:false } }
+        }
+      }
+    });
+  }
+
+  // Chart 2: Capaian vs Target per Komoditas (horizontal bar)
+  const ctxKom = document.getElementById("chartKom");
+  if (ctxKom && komLabels.length) {
+    new Chart(ctxKom, {
+      type: "bar",
+      data: {
+        labels: komLabels,
+        datasets: [
+          {
+            label: "Target",
+            data: komTarget,
+            backgroundColor: faint,
+            borderColor: primary,
+            borderWidth: 1.5,
+            borderRadius: 4,
+          },
+          {
+            label: "Capaian",
+            data: komReal,
+            backgroundColor: accent,
+            borderColor: accent,
+            borderWidth: 0,
+            borderRadius: 4,
+          },
+        ]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: "top", labels: { font: {size:12}, boxWidth:12, padding:14 } },
+          tooltip: { callbacks: { label: tooltipFn } }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { callback: v => "Rp " + v + " Jt", font:{size:11} },
+            grid: { color: "#f0f4f8" }
+          },
+          y: { ticks: { font:{size:12} }, grid: { display:false } }
+        }
+      }
+    });
+  }
+
+})();
+</script>
+';
+require_once 'footer.php';
+?>

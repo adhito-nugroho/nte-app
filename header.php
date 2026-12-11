@@ -67,6 +67,9 @@ $appLogoOk = is_file($appLogoPath);
       <i class="bi bi-download"></i> Download Target NTE
     </a>
     <div class="nav-section-label mt-2">Laporan</div>
+    <a href="dashboard_target_kab.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='dashboard_target_kab.php')?'active':'' ?>">
+      <i class="bi bi-bullseye"></i> Capaian vs Target Kab
+    </a>
     <a href="laporan_penyuluh.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='laporan_penyuluh.php')?'active':'' ?>">
       <i class="bi bi-people"></i> Status Penyuluh
     </a>

@@ -155,18 +155,58 @@ foreach ($kab_active as $kab) {
     $chart_kab_real[]   = round(($grand_real[$kid] ?? 0) / 1e6, 2);
 }
 
-// ─── Data untuk chart capaian per komoditas (semua kab digabung) ──────────────
-$chart_kom_labels  = [];
-$chart_kom_target  = [];
-$chart_kom_real    = [];
+// ─── Data untuk chart capaian per komoditas — diurutkan, top 10 + "Lainnya" ───
+// Kumpulkan dulu semua komoditas beserta total gabungan (target + capaian).
+$chart_kom_raw = [];
 foreach ($produk_map as $pk => $pnama) {
     $r_sum = array_sum($realisasi_matrix[$pk] ?? []);
     $t_sum = array_sum($target_matrix[$pk] ?? []);
-    if ($r_sum > 0 || $t_sum > 0) {
-        $chart_kom_labels[] = $pnama;
-        $chart_kom_target[] = round($t_sum / 1e6, 2);
-        $chart_kom_real[]   = round($r_sum / 1e6, 2);
+    if ($r_sum <= 0 && $t_sum <= 0) continue;   // sembunyikan yang nol
+    $chart_kom_raw[] = [
+        'label'  => $pnama,
+        'target' => $t_sum,
+        'real'   => $r_sum,
+        'total'  => $t_sum + $r_sum,             // kunci urutan
+    ];
+}
+// Urutkan terbesar dulu (berdasar total target+capaian)
+usort($chart_kom_raw, fn($a, $b) => $b['total'] <=> $a['total']);
+
+// Ambil Top 10; sisanya masuk "Lainnya"
+$CHART_KOM_TOP = 10;
+$chart_kom_labels = [];
+$chart_kom_target = [];
+$chart_kom_real   = [];
+if (count($chart_kom_raw) <= $CHART_KOM_TOP) {
+    foreach ($chart_kom_raw as $item) {
+        $chart_kom_labels[] = $item['label'];
+        $chart_kom_target[] = round($item['target'] / 1e6, 2);
+        $chart_kom_real[]   = round($item['real']   / 1e6, 2);
     }
+    $chart_kom_has_more = false;
+} else {
+    $top  = array_slice($chart_kom_raw, 0, $CHART_KOM_TOP);
+    $rest = array_slice($chart_kom_raw, $CHART_KOM_TOP);
+    foreach ($top as $item) {
+        $chart_kom_labels[] = $item['label'];
+        $chart_kom_target[] = round($item['target'] / 1e6, 2);
+        $chart_kom_real[]   = round($item['real']   / 1e6, 2);
+    }
+    $lain_tgt = array_sum(array_column($rest, 'target'));
+    $lain_rl  = array_sum(array_column($rest, 'real'));
+    $chart_kom_labels[] = 'Lainnya (' . count($rest) . ' komoditas)';
+    $chart_kom_target[] = round($lain_tgt / 1e6, 2);
+    $chart_kom_real[]   = round($lain_rl  / 1e6, 2);
+    $chart_kom_has_more = true;
+}
+// Data "semua" untuk tombol Tampilkan Semua
+$chart_kom_all_labels = [];
+$chart_kom_all_target = [];
+$chart_kom_all_real   = [];
+foreach ($chart_kom_raw as $item) {
+    $chart_kom_all_labels[] = $item['label'];
+    $chart_kom_all_target[] = round($item['target'] / 1e6, 2);
+    $chart_kom_all_real[]   = round($item['real']   / 1e6, 2);
 }
 
 // ─── Konstanta threshold capaian ─────────────────────────────────────────────
@@ -736,20 +776,41 @@ require_once 'header.php';
       <div class="card-header py-3 d-flex align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
         <i class="bi bi-bar-chart text-success me-1"></i>
         <strong style="font-size:14px">Capaian vs Target per Komoditas</strong>
+        <?php if ($chart_kom_has_more): ?>
+        <button id="btnKomAll" type="button"
+                class="btn btn-outline-secondary btn-sm ms-auto py-0 px-2"
+                style="font-size:11px;line-height:1.8"
+                aria-label="Tampilkan semua komoditas">
+          <i class="bi bi-arrows-expand me-1"></i>Tampilkan semua
+        </button>
+        <?php endif; ?>
       </div>
       <div class="card-body" style="overflow-x:auto">
-        <canvas id="chartKom" height="<?= max(220, count($chart_kom_labels) * 32) ?>"></canvas>
+        <canvas id="chartKom"></canvas>
       </div>
     </div>
   </div>
 </div>
 
 <!-- ─── Tabel Matrix: Komoditas × Kabupaten ─────────────────────────────── -->
-<div class="card mb-4">
+<div class="card mb-4" x-data="{ hideEmpty: true }">
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
     <i class="bi bi-table text-success me-1"></i>
     <strong style="font-size:14px">Rincian Capaian vs Target per Komoditas per Kabupaten</strong>
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap">
+      <!-- Toggle sembunyikan komoditas tanpa data -->
+      <label class="d-flex align-items-center gap-2 mb-0" style="cursor:pointer;font-size:12px;color:#4a5568;user-select:none"
+             title="Sembunyikan baris yang tidak memiliki target maupun capaian">
+        <div @click="hideEmpty = !hideEmpty"
+             :style="hideEmpty
+               ? 'background:#1e6f5c;border-color:#1e6f5c'
+               : 'background:#e2e8f0;border-color:#cbd5e0'"
+             style="width:34px;height:18px;border-radius:9px;border:1.5px solid;display:flex;align-items:center;transition:background .2s;flex-shrink:0;cursor:pointer">
+          <div :style="hideEmpty ? 'transform:translateX(16px)' : 'transform:translateX(1px)'"
+               style="width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s"></div>
+        </div>
+        <span x-text="hideEmpty ? 'Hanya ada data' : 'Semua komoditas'"></span>
+      </label>
       <span style="font-size:11px;color:#718096">
         <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#e8f5f1;border:1px solid #1e6f5c;margin-right:4px"></span>Target
         &nbsp;
@@ -765,11 +826,11 @@ require_once 'header.php';
     </div>
   </div>
   <div class="card-body p-0">
-    <div style="overflow-x:auto">
+    <div style="overflow:auto;max-height:600px">
       <table class="table table-hover mb-0" id="tabelMatrix" style="font-size:13px;min-width:700px">
-        <thead>
+        <thead style="position:sticky;top:0;z-index:3">
           <tr style="background:#f8fafc">
-            <th rowspan="2" class="align-middle" style="font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;padding:10px 14px;border-bottom:2px solid #e2e8f0;min-width:160px;position:sticky;left:0;background:#f8fafc;z-index:2">
+            <th rowspan="2" class="align-middle" style="font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;padding:10px 14px;border-bottom:2px solid #e2e8f0;min-width:160px;position:sticky;left:0;background:#f8fafc;z-index:4">
               Komoditas
             </th>
             <?php foreach ($kab_active as $kab): ?>
@@ -803,14 +864,13 @@ require_once 'header.php';
                 $baris_real_total += $realisasi_matrix[$pk][$kid] ?? 0;
                 $baris_tgt_total  += $target_matrix[$pk][$kid] ?? 0;
             }
-            if ($baris_real_total == 0 && $baris_tgt_total == 0) continue;
+            $has_any = $baris_real_total > 0 || $baris_tgt_total > 0;
             $row_no++;
-            $baris_pct = $baris_tgt_total > 0 ? ($baris_real_total / $baris_tgt_total) * 100 : ($baris_real_total > 0 ? 999 : 0);
-            // Sembunyikan subtitle kategori jika identik dengan nama komoditas (case-insensitive)
             $show_kat = $produk_kat_map[$pk] !== '' &&
                         strtolower(trim($produk_kat_map[$pk])) !== strtolower(trim($pnama));
           ?>
-          <tr style="<?= ($row_no % 2 == 0) ? 'background:#fafbfc' : '' ?>">
+          <tr style="<?= ($row_no % 2 == 0) ? 'background:#fafbfc' : '' ?>"
+              x-show="<?= $has_any ? 'true' : '!hideEmpty' ?>">
             <td style="position:sticky;left:0;background:<?= ($row_no % 2 == 0) ? '#fafbfc' : '#fff' ?>;z-index:1;padding:9px 14px;border-bottom:1px solid #f0f0f0">
               <div style="font-weight:600;color:#2d3748"><?= h($pnama) ?></div>
               <?php if ($show_kat): ?>
@@ -832,8 +892,6 @@ require_once 'header.php';
               <?= render_pct_badge($real, $tgt) ?>
             </td>
             <?php endforeach; ?>
-
-            <!-- Kolom total baris -->
             <td class="text-end" style="padding:9px 6px;border-bottom:1px solid #e2e8f0;background:#f0faf6;color:#2d3748;font-weight:600;white-space:nowrap">
               <?= fmt_rp($baris_tgt_total) ?>
             </td>
@@ -892,8 +950,14 @@ require_once 'header.php';
 
 <!-- ─── Tabel Ringkasan per Kabupaten ───────────────────────────────────── -->
 <div class="card mb-4">
-  <div class="card-header py-3" style="background:#fff;border-bottom:1px solid #f0f0f0">
+  <div class="card-header py-3 d-flex flex-wrap align-items-center gap-3" style="background:#fff;border-bottom:1px solid #f0f0f0">
     <strong style="font-size:14px"><i class="bi bi-geo-alt-fill text-success me-2"></i>Ringkasan Capaian per Kabupaten</strong>
+    <!-- Legenda threshold (satu tempat — ubah nilai PCT_HIJAU / PCT_KUNING di atas untuk ubah warna) -->
+    <div class="ms-auto d-flex align-items-center gap-3 flex-wrap" style="font-size:11px;color:#718096">
+      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#1e6f5c;margin-right:4px"></span>≥ <?= PCT_HIJAU ?>% — Tercapai</span>
+      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#ffc107;margin-right:4px"></span><?= PCT_KUNING ?>–<?= PCT_HIJAU - 1 ?>% — Perlu perhatian</span>
+      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#dc3545;margin-right:4px"></span>< <?= PCT_KUNING ?>% — Di bawah target</span>
+    </div>
   </div>
   <div class="card-body p-0">
     <table class="table table-hover mb-0" style="font-size:13px">
@@ -998,25 +1062,31 @@ $extraJS = '
   const kabelLabels  = ' . json_encode($chart_kab_labels) . ';
   const kabelTarget  = ' . json_encode($chart_kab_target) . ';
   const kabelReal    = ' . json_encode($chart_kab_real) . ';
-  const komLabels    = ' . json_encode($chart_kom_labels) . ';
-  const komTarget    = ' . json_encode($chart_kom_target) . ';
-  const komReal      = ' . json_encode($chart_kom_real) . ';
+
+  // Data chart komoditas: top-10 (default) dan semua
+  const komTop = {
+    labels: ' . json_encode($chart_kom_labels) . ',
+    target: ' . json_encode($chart_kom_target) . ',
+    real:   ' . json_encode($chart_kom_real) . ',
+  };
+  const komAll = {
+    labels: ' . json_encode($chart_kom_all_labels) . ',
+    target: ' . json_encode($chart_kom_all_target) . ',
+    real:   ' . json_encode($chart_kom_all_real) . ',
+  };
+  const hasMore = ' . ($chart_kom_has_more ? 'true' : 'false') . ';
 
   const primary  = "#1e6f5c";
   const accent   = "#29a882";
   const faint    = "rgba(30,111,92,0.18)";
 
   const tooltipFn = function(context) {
-    // Nilai chart dalam juta — konversi balik ke Rupiah penuh
     const v = (context.parsed.x ?? context.parsed.y) * 1e6;
     return context.dataset.label + ": " + fmtRp(v);
   };
-  const axisFn = function(v) {
-    // Axis dalam juta
-    return fmtRp(v * 1e6);
-  };
+  const axisFn = function(v) { return fmtRp(v * 1e6); };
 
-  // Chart 1: Capaian vs Target per Kabupaten (horizontal bar)
+  // ── Chart 1: Capaian vs Target per Kabupaten ────────────────────────────────
   const ctxKab = document.getElementById("chartKab");
   if (ctxKab && kabelLabels.length) {
     new Chart(ctxKab, {
@@ -1042,29 +1112,56 @@ $extraJS = '
     });
   }
 
-  // Chart 2: Capaian vs Target per Komoditas (horizontal bar)
+  // ── Chart 2: Capaian vs Target per Komoditas ────────────────────────────────
   const ctxKom = document.getElementById("chartKom");
-  if (ctxKom && komLabels.length) {
-    new Chart(ctxKom, {
-      type: "bar",
-      data: {
-        labels: komLabels,
-        datasets: [
-          { label: "Target",  data: komTarget, backgroundColor: faint,  borderColor: primary, borderWidth: 1.5, borderRadius: 4 },
-          { label: "Capaian", data: komReal,   backgroundColor: accent, borderColor: accent,  borderWidth: 0,   borderRadius: 4 },
-        ]
+  if (!ctxKom || !komTop.labels.length) return;
+
+  function buildKomDatasets(d) {
+    return [
+      { label: "Target",  data: d.target, backgroundColor: faint,  borderColor: primary, borderWidth: 1.5, borderRadius: 4 },
+      { label: "Capaian", data: d.real,   backgroundColor: accent, borderColor: accent,  borderWidth: 0,   borderRadius: 4 },
+    ];
+  }
+
+  function chartHeight(nLabels) {
+    return Math.max(220, nLabels * 36);
+  }
+
+  // Set tinggi canvas sesuai jumlah label awal
+  ctxKom.height = chartHeight(komTop.labels.length);
+
+  const komChart = new Chart(ctxKom, {
+    type: "bar",
+    data: { labels: komTop.labels, datasets: buildKomDatasets(komTop) },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: "top", labels: { font: {size:12}, boxWidth:12, padding:14 } },
+        tooltip: { callbacks: { label: tooltipFn } }
       },
-      options: {
-        indexAxis: "y", responsive: true, maintainAspectRatio: false,
-        plugins: {
-          legend: { position: "top", labels: { font: {size:12}, boxWidth:12, padding:14 } },
-          tooltip: { callbacks: { label: tooltipFn } }
-        },
-        scales: {
-          x: { beginAtZero: true, ticks: { callback: axisFn, font:{size:11} }, grid: { color: "#f0f4f8" } },
-          y: { ticks: { font:{size:12} }, grid: { display:false } }
-        }
+      scales: {
+        x: { beginAtZero: true, ticks: { callback: axisFn, font:{size:11} }, grid: { color: "#f0f4f8" } },
+        y: { ticks: { font:{size:12} }, grid: { display:false } }
       }
+    }
+  });
+
+  // Tombol "Tampilkan semua" / "Tampilkan Top 10"
+  var showingAll = false;
+  var btnAll = document.getElementById("btnKomAll");
+  if (btnAll && hasMore) {
+    btnAll.addEventListener("click", function() {
+      showingAll = !showingAll;
+      var d = showingAll ? komAll : komTop;
+      komChart.data.labels   = d.labels;
+      komChart.data.datasets = buildKomDatasets(d);
+      komChart.update();
+      ctxKom.height = chartHeight(d.labels.length);
+      ctxKom.parentElement.style.minHeight = chartHeight(d.labels.length) + "px";
+      btnAll.innerHTML = showingAll
+        ? "<i class=\"bi bi-arrows-collapse me-1\"></i>Tampilkan Top 10"
+        : "<i class=\"bi bi-arrows-expand me-1\"></i>Tampilkan semua";
+      btnAll.setAttribute("aria-label", showingAll ? "Tampilkan Top 10 komoditas" : "Tampilkan semua komoditas");
     });
   }
 

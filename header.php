@@ -26,6 +26,7 @@ $appLogoOk = is_file($appLogoPath);
   <script src="https://cdn.tailwindcss.com"></script>
   <?php endif; ?>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
 </head>
 <body>
 

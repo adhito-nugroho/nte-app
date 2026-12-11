@@ -8,7 +8,7 @@
 }
 
 * { font-family: 'Inter', sans-serif; }
-body { background: #f4f6f9; color: #2d3748; }
+body { background: #f4f6f9; color: #2d3748; scrollbar-gutter: stable; }
 
 #sidebar {
   width: var(--sidebar-width);
@@ -111,6 +111,7 @@ body { background: #f4f6f9; color: #2d3748; }
   padding: 16px 12px;
   flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .nav-section-label {

@@ -268,7 +268,7 @@ function render_pct_badge(float $real, float $tgt): string {
     $pp  = min(100, $pct);
     return '<div style="display:flex;flex-direction:column;align-items:center;gap:3px">'
         . '<span class="badge bg-' . $pc . '" style="font-size:10px;padding:2px 5px">'
-        . number_format($pct, 0) . '%'
+        . number_format($pct, 1, ',', '.') . '%'
         . '</span>'
         . '<div class="progress" style="width:52px;height:4px;border-radius:2px">'
         . '<div class="progress-bar bg-' . $pc . '" style="width:' . $pp . '%"></div>'
@@ -686,7 +686,7 @@ require_once 'header.php';
            class="btn btn-outline-success btn-sm flex-shrink-0"
            title="Unduh laporan Excel sesuai filter aktif"
            aria-label="Unduh Excel">
-          <i class="bi bi-file-earmark-excel"></i>
+          <i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel
         </a>
       </div>
     </form>
@@ -767,7 +767,9 @@ require_once 'header.php';
         <strong style="font-size:14px">Capaian vs Target per Kabupaten</strong>
       </div>
       <div class="card-body">
-        <canvas id="chartKab" height="<?= max(220, count($kab_active) * 48) ?>"></canvas>
+        <div id="chartKabWrap">
+          <canvas id="chartKab"></canvas>
+        </div>
       </div>
     </div>
   </div>
@@ -831,28 +833,48 @@ require_once 'header.php';
     <div style="overflow:auto;max-height:600px">
       <table class="table table-hover mb-0" id="tabelMatrix" style="font-size:13px;min-width:700px">
         <thead style="position:sticky;top:0;z-index:3">
-          <tr style="background:#f8fafc">
-            <th rowspan="2" class="align-middle" style="font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;padding:10px 14px;border-bottom:2px solid #e2e8f0;min-width:160px;position:sticky;left:0;background:#f8fafc;z-index:4">
+          <tr>
+            <th rowspan="2" class="align-middle"
+                style="font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;
+                       padding:10px 14px;border-bottom:2px solid #e2e8f0;min-width:160px;
+                       position:sticky;left:0;top:0;background:#f8fafc;z-index:5">
               Komoditas
             </th>
             <?php foreach ($kab_active as $kab): ?>
-            <th colspan="3" class="text-center" style="font-size:11px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;padding:8px 6px;border-bottom:1px solid #e2e8f0;min-width:200px">
+            <th colspan="3" class="text-center"
+                style="font-size:11px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;
+                       padding:8px 6px;border-bottom:1px solid #e2e8f0;min-width:200px;
+                       background:#f8fafc;z-index:3">
               <?= h(mb_convert_case($kab['nama_kabupaten'], MB_CASE_TITLE, 'UTF-8')) ?>
             </th>
             <?php endforeach; ?>
-            <th colspan="3" class="text-center" style="font-size:11px;font-weight:700;color:#fff;background:#1e6f5c;padding:8px 6px;border-bottom:1px solid #175a4a;min-width:200px">
+            <th colspan="3" class="text-center"
+                style="font-size:11px;font-weight:700;color:#fff;background:#1e6f5c;
+                       padding:8px 6px;border-bottom:1px solid #175a4a;min-width:200px;z-index:3">
               Total
             </th>
           </tr>
-          <tr style="background:#f8fafc">
+          <tr>
             <?php foreach ($kab_active as $kab): ?>
-            <th class="text-end" style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;min-width:90px">Target</th>
-            <th class="text-end" style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;min-width:90px">Capaian</th>
-            <th class="text-center" style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;min-width:68px">Capaian %</th>
+            <th class="text-end"
+                style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;
+                       min-width:90px;background:#f8fafc;z-index:3">Target</th>
+            <th class="text-end"
+                style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;
+                       min-width:90px;background:#f8fafc;z-index:3">Capaian</th>
+            <th class="text-center"
+                style="font-size:10px;color:#718096;padding:6px 6px;border-bottom:2px solid #e2e8f0;
+                       min-width:68px;background:#f8fafc;z-index:3">Capaian %</th>
             <?php endforeach; ?>
-            <th class="text-end" style="font-size:10px;color:#e2e8f0;background:#1e6f5c;padding:6px 6px;border-bottom:2px solid #175a4a;min-width:90px">Target</th>
-            <th class="text-end" style="font-size:10px;color:#e2e8f0;background:#1e6f5c;padding:6px 6px;border-bottom:2px solid #175a4a;min-width:90px">Capaian</th>
-            <th class="text-center" style="font-size:10px;color:#e2e8f0;background:#1e6f5c;padding:6px 6px;border-bottom:2px solid #175a4a;min-width:68px">Capaian %</th>
+            <th class="text-end"
+                style="font-size:10px;color:#e2e8f0;background:#1e6f5c;
+                       padding:6px 6px;border-bottom:2px solid #175a4a;min-width:90px;z-index:3">Target</th>
+            <th class="text-end"
+                style="font-size:10px;color:#e2e8f0;background:#1e6f5c;
+                       padding:6px 6px;border-bottom:2px solid #175a4a;min-width:90px;z-index:3">Capaian</th>
+            <th class="text-center"
+                style="font-size:10px;color:#e2e8f0;background:#1e6f5c;
+                       padding:6px 6px;border-bottom:2px solid #175a4a;min-width:68px;z-index:3">Capaian %</th>
           </tr>
         </thead>
         <tbody>
@@ -1005,6 +1027,9 @@ require_once 'header.php';
                 <div class="progress" style="height:8px;border-radius:4px;background:#f0f4f8">
                   <div class="progress-bar" style="width:<?= min(100, $pct) ?>%;background:<?= pct_bar_color($pct) ?>;border-radius:4px"></div>
                 </div>
+                <?php if ($real == 0): ?>
+                <div style="font-size:11px;color:#a0aec0;margin-top:3px">Belum ada realisasi</div>
+                <?php endif; ?>
               </div>
               <span style="font-size:12px;font-weight:700;color:<?= pct_bar_color($pct) ?>;min-width:42px;text-align:right">
                 <?= $tgt == 0 && $real == 0 ? '–' : ($tgt == 0 ? '<span style="color:#718096;font-size:11px">–</span>' : number_format($pct, 1, ',', '.') . '%') ?>
@@ -1089,8 +1114,12 @@ $extraJS = '
   const axisFn = function(v) { return fmtRp(v * 1e6); };
 
   // ── Chart 1: Capaian vs Target per Kabupaten ────────────────────────────────
-  const ctxKab = document.getElementById("chartKab");
-  if (ctxKab && kabelLabels.length) {
+  const ctxKab  = document.getElementById("chartKab");
+  const wrapKab = document.getElementById("chartKabWrap");
+  if (ctxKab && wrapKab && kabelLabels.length) {
+    var kabH = Math.max(220, kabelLabels.length * 52);
+    wrapKab.style.height   = kabH + "px";
+    wrapKab.style.position = "relative";
     new Chart(ctxKab, {
       type: "bar",
       data: {
@@ -1102,13 +1131,21 @@ $extraJS = '
       },
       options: {
         indexAxis: "y", responsive: true, maintainAspectRatio: false,
+        layout: { padding: { right: 8 } },
         plugins: {
           legend: { position: "top", labels: { font: {size:12}, boxWidth:12, padding:14 } },
           tooltip: { callbacks: { label: tooltipFn } }
         },
         scales: {
-          x: { beginAtZero: true, ticks: { callback: axisFn, font:{size:11} }, grid: { color: "#f0f4f8" } },
-          y: { ticks: { font:{size:12} }, grid: { display:false } }
+          x: {
+            beginAtZero: true,
+            ticks: { callback: axisFn, font:{size:11}, maxRotation: 0 },
+            grid: { color: "#f0f4f8" }
+          },
+          y: {
+            ticks: { font:{size:12}, crossAlign: "far" },
+            grid: { display:false }
+          }
         }
       }
     });

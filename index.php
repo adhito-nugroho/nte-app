@@ -68,6 +68,32 @@ $top_penyuluh = $db->query("
 // === NTE per kabupaten ===
 $nte_kab = $db->query("SELECT k.nama_kabupaten, SUM(d.nte_kth) as total FROM data_nte d JOIN kabupaten k ON d.kabupaten_id=k.id WHERE d.tahun=$tahun_filter GROUP BY k.id ORDER BY total DESC");
 
+// === Capaian vs Target per kabupaten (untuk section baru) ===
+$capaian_kab = $db->query("
+  SELECT
+    k.id,
+    k.nama_kabupaten,
+    COALESCE(r.total_realisasi, 0) AS total_realisasi,
+    COALESCE(t.total_target, 0)    AS total_target
+  FROM kabupaten k
+  LEFT JOIN (
+    SELECT kabupaten_id, SUM(nte_kth) AS total_realisasi
+    FROM data_nte
+    WHERE CAST(tahun AS UNSIGNED) = $tahun_filter
+    GROUP BY kabupaten_id
+  ) r ON r.kabupaten_id = k.id
+  LEFT JOIN (
+    SELECT p.kabupaten_id, SUM(tn.target_nte) AS total_target
+    FROM target_nte tn
+    JOIN penyuluh p ON tn.penyuluh_id = p.id
+    WHERE tn.tahun = $tahun_filter
+    GROUP BY p.kabupaten_id
+  ) t ON t.kabupaten_id = k.id
+  WHERE r.total_realisasi > 0 OR t.total_target > 0
+  ORDER BY k.nama_kabupaten
+");
+$capaian_kab_rows = $capaian_kab ? $capaian_kab->fetch_all(MYSQLI_ASSOC) : [];
+
 // === NTE per kategori ===
 $nte_kat = $db->query("SELECT kp.nama_kategori, SUM(d.nte_kth) as total FROM data_nte d JOIN kategori_produk kp ON d.kategori_id=kp.id WHERE d.tahun=$tahun_filter GROUP BY kp.id ORDER BY total DESC LIMIT 8");
 
@@ -322,6 +348,75 @@ require_once 'header.php';
     </div>
   </div>
 </div>
+
+<!-- Capaian vs Target per Kabupaten -->
+<?php if (!empty($capaian_kab_rows)): ?>
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h6 class="mb-0"><i class="bi bi-bullseye me-2 text-success"></i>Capaian vs Target NTE per Kabupaten <span class="fw-normal text-muted" style="font-size:12px">(<?= $tahun_filter ?>)</span></h6>
+    <a href="dashboard_target_kab.php?tahun=<?= $tahun_filter ?>" class="btn btn-sm btn-outline-success" style="font-size:11px">
+      <i class="bi bi-box-arrow-up-right me-1"></i>Lihat detail
+    </a>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <?php
+      $kab_colors = ['#1e6f5c','#29a882','#4299e1','#9f7aea','#ed8936','#fc8181'];
+      $ki = 0;
+      foreach ($capaian_kab_rows as $ckab):
+        $cr   = (float)$ckab['total_realisasi'];
+        $ct   = (float)$ckab['total_target'];
+        $cpct = $ct > 0 ? min(($cr / $ct) * 100, 999) : ($cr > 0 ? 999 : 0);
+        $bar_color = $cpct >= 100 ? '#1e6f5c' : ($cpct >= 75 ? '#29a882' : ($cpct >= 50 ? '#ffc107' : '#dc3545'));
+        $badge_cls = $cpct >= 100 ? 'success' : ($cpct >= 75 ? 'info' : ($cpct >= 50 ? 'warning' : 'danger'));
+        $dot_color = $kab_colors[$ki % count($kab_colors)];
+        $ki++;
+      ?>
+      <div class="col-sm-6 col-xl-3">
+        <div style="background:#fff;border:1px solid #e8ecf0;border-radius:12px;padding:16px 18px">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span style="width:10px;height:10px;border-radius:50%;background:<?= $dot_color ?>;flex-shrink:0"></span>
+            <span style="font-size:13px;font-weight:600;color:#2d3748;line-height:1.3"><?= h($ckab['nama_kabupaten']) ?></span>
+          </div>
+          <div class="d-flex justify-content-between align-items-end mb-1" style="gap:8px">
+            <div>
+              <div style="font-size:10px;color:#a0aec0;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Realisasi</div>
+              <div style="font-size:14px;font-weight:700;color:#1e6f5c;white-space:nowrap">
+                <?php
+                  if ($cr >= 1e9) echo 'Rp ' . number_format($cr/1e9, 2, ',', '.') . ' M';
+                  elseif ($cr >= 1e6) echo 'Rp ' . number_format($cr/1e6, 1, ',', '.') . ' Jt';
+                  else echo 'Rp ' . number_format($cr, 0, ',', '.');
+                ?>
+              </div>
+            </div>
+            <div class="text-end">
+              <div style="font-size:10px;color:#a0aec0;font-weight:600;text-transform:uppercase;letter-spacing:.3px">Target</div>
+              <div style="font-size:12px;color:#718096;white-space:nowrap">
+                <?php if ($ct > 0):
+                  if ($ct >= 1e9) echo 'Rp ' . number_format($ct/1e9, 2, ',', '.') . ' M';
+                  elseif ($ct >= 1e6) echo 'Rp ' . number_format($ct/1e6, 1, ',', '.') . ' Jt';
+                  else echo 'Rp ' . number_format($ct, 0, ',', '.');
+                else: ?><span class="text-muted">-</span><?php endif; ?>
+              </div>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-2 mt-2">
+            <div class="flex-grow-1">
+              <div class="progress" style="height:7px;border-radius:4px;background:#f0f4f8">
+                <div class="progress-bar" style="width:<?= min(100, $cpct) ?>%;background:<?= $bar_color ?>;border-radius:4px;transition:width .6s ease"></div>
+              </div>
+            </div>
+            <span class="badge bg-<?= $badge_cls ?>" style="font-size:11px;padding:3px 7px;min-width:46px;text-align:center">
+              <?= $cpct >= 999 ? '&infin;' : number_format($cpct, 1, ',', '.') . '%' ?>
+            </span>
+          </div>
+        </div>
+      </div>
+      <?php endforeach; ?>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- Penyuluh Belum Input -->
 <?php if($penyuluh_belum->num_rows > 0): ?>

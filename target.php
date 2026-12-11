@@ -8,75 +8,14 @@ if ($colTj && $colTj->num_rows === 0) {
     $db->query("ALTER TABLE target_nte ADD COLUMN target_jumlah_produksi DECIMAL(18,4) NULL DEFAULT NULL COMMENT 'Target volume/jumlah produksi' AFTER target_nte, ADD COLUMN satuan_produksi VARCHAR(50) NULL DEFAULT NULL COMMENT 'Satuan target produksi' AFTER target_jumlah_produksi");
 }
 
-$msg = ''; $msgType = '';
+// Query daftar target + realisasi. Dipakai bersama oleh tabel halaman
+// dan fitur download Excel agar hasil unduhan sama dengan yang tampil.
+function target_list_sql(int $tahun, int $penyuluhId, int $kabId): string {
+    $where = "WHERE t.tahun=$tahun";
+    if ($penyuluhId) $where .= " AND t.penyuluh_id=$penyuluhId";
+    if ($kabId) $where .= " AND k.id=$kabId";
 
-// Handle POST - simpan target
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $action = $_POST['action'] ?? '';
-    
-    if ($action === 'save_target') {
-        $penyuluh_id = (int)$_POST['penyuluh_id'];
-        $jenis_produk_id = !empty($_POST['jenis_produk_id']) ? (int)$_POST['jenis_produk_id'] : null;
-        $tahun = (int)$_POST['tahun'];
-        $target_nte = parse_localized_number($_POST['target_nte'] ?? '0');
-        $target_jumlah = parse_localized_number($_POST['target_jumlah_produksi'] ?? '0');
-        $satuan_produksi = trim($_POST['satuan_produksi'] ?? '');
-        $keterangan = trim($_POST['keterangan'] ?? '');
-
-        if ($target_jumlah > 0 && $satuan_produksi === '') {
-            $msg = 'Jika mengisi target jumlah produksi, isi juga satuan (mis. kg, ton, m3).';
-            $msgType = 'danger';
-        } elseif (!$penyuluh_id || !$tahun || ($target_nte <= 0 && $target_jumlah <= 0)) {
-            $msg = 'Isi minimal salah satu: target NTE (Rp) atau target jumlah produksi (lebih dari 0).';
-            $msgType = 'danger';
-        } else {
-            $target_jumlah_db = $target_jumlah > 0 ? $target_jumlah : null;
-            $satuan_db = ($target_jumlah > 0 && $satuan_produksi !== '') ? $satuan_produksi : null;
-
-            $stmt = $db->prepare("SELECT id FROM target_nte WHERE penyuluh_id=? AND tahun=? AND ((? IS NULL AND jenis_produk_id IS NULL) OR jenis_produk_id=?)");
-            $stmt->bind_param('iiii', $penyuluh_id, $tahun, $jenis_produk_id, $jenis_produk_id);
-            $stmt->execute();
-            $check = $stmt->get_result();
-            if ($check->num_rows > 0) {
-                $existing_id = (int) $check->fetch_assoc()['id'];
-                $stmt = $db->prepare("UPDATE target_nte SET target_nte=?, target_jumlah_produksi=?, satuan_produksi=?, keterangan=?, updated_at=NOW() WHERE id=?");
-                $stmt->bind_param('ddssi', $target_nte, $target_jumlah_db, $satuan_db, $keterangan, $existing_id);
-                $stmt->execute();
-                $msg = 'Target berhasil diperbarui.';
-            } else {
-                $stmt = $db->prepare("INSERT INTO target_nte (penyuluh_id, jenis_produk_id, tahun, target_nte, target_jumlah_produksi, satuan_produksi, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?)");
-                $stmt->bind_param('iiiddss', $penyuluh_id, $jenis_produk_id, $tahun, $target_nte, $target_jumlah_db, $satuan_db, $keterangan);
-                $stmt->execute();
-                $msg = 'Target berhasil disimpan.';
-            }
-            $msgType = 'success';
-        }
-    } elseif ($action === 'delete_target') {
-        $del_id = (int)$_POST['target_id'];
-        $stmt = $db->prepare("DELETE FROM target_nte WHERE id=?");
-        $stmt->bind_param('i', $del_id);
-        $stmt->execute();
-        $msg = 'Target berhasil dihapus.'; $msgType = 'success';
-    }
-}
-
-// Filter
-$filter_tahun = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
-$filter_penyuluh = isset($_GET['penyuluh_id']) ? (int)$_GET['penyuluh_id'] : 0;
-$filter_kab = isset($_GET['kab_id']) ? (int)$_GET['kab_id'] : 0;
-
-// Data penyuluh
-$penyuluh_list = $db->query("SELECT p.id, p.nama_penyuluh, k.nama_kabupaten FROM penyuluh p JOIN kabupaten k ON p.kabupaten_id=k.id WHERE p.aktif=1 ORDER BY k.nama_kabupaten, p.nama_penyuluh");
-$penyuluh_rows = $penyuluh_list ? $penyuluh_list->fetch_all(MYSQLI_ASSOC) : [];
-$kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
-$produk_list = $db->query("SELECT jp.id, jp.nama_produk, kp.nama_kategori FROM jenis_produk jp LEFT JOIN kategori_produk kp ON jp.kategori_id=kp.id ORDER BY kp.nama_kategori, jp.nama_produk");
-
-// Target list
-$where = "WHERE t.tahun=$filter_tahun";
-if ($filter_penyuluh) $where .= " AND t.penyuluh_id=$filter_penyuluh";
-if ($filter_kab) $where .= " AND k.id=$filter_kab";
-
-$target_list = $db->query("
+    return "
   SELECT t.*, p.nama_penyuluh, k.nama_kabupaten, jp.nama_produk,
     (
       SELECT COALESCE(SUM(d2.nte_kth), 0)
@@ -160,7 +99,240 @@ $target_list = $db->query("
   LEFT JOIN jenis_produk jp ON t.jenis_produk_id=jp.id
   $where
   ORDER BY k.nama_kabupaten, p.nama_penyuluh, jp.nama_produk
-");
+";
+}
+
+function export_target_excel(mysqli $db, int $tahun, int $penyuluhId, int $kabId): void {
+    if (!class_exists(\PhpOffice\PhpSpreadsheet\Spreadsheet::class)) {
+        http_response_code(500);
+        exit('PhpSpreadsheet tidak tersedia. Jalankan composer install terlebih dahulu.');
+    }
+
+    $res = $db->query(target_list_sql($tahun, $penyuluhId, $kabId));
+    $rows = $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+
+    $kabLabel = 'Semua Kabupaten';
+    if ($kabId > 0) {
+        $stmt = $db->prepare('SELECT nama_kabupaten FROM kabupaten WHERE id=? LIMIT 1');
+        $stmt->bind_param('i', $kabId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($row) $kabLabel = $row['nama_kabupaten'];
+    }
+
+    $penyuluhLabel = 'Semua Penyuluh';
+    if ($penyuluhId > 0) {
+        $stmt = $db->prepare('SELECT nama_penyuluh FROM penyuluh WHERE id=? LIMIT 1');
+        $stmt->bind_param('i', $penyuluhId);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+        if ($row) $penyuluhLabel = $row['nama_penyuluh'];
+    }
+
+    $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+    $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Target NTE ' . $tahun);
+
+    $lastCol = 'M';
+    $sheet->mergeCells('A1:' . $lastCol . '1');
+    $sheet->setCellValue('A1', APP_NAME . ' - Target NTE Tahun ' . $tahun);
+    $sheet->mergeCells('A2:' . $lastCol . '2');
+    $sheet->setCellValue('A2', APP_BRAND_ORG . ' | Kabupaten: ' . $kabLabel . ' | Penyuluh: ' . $penyuluhLabel . ' | Diunduh: ' . date('d-m-Y H:i'));
+
+    $titleStyle = $sheet->getStyle('A1:' . $lastCol . '1');
+    $titleStyle->getFont()->setBold(true)->setSize(14)->getColor()->setARGB('FFFFFFFF');
+    $titleStyle->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('FF1E6F5C');
+    $titleStyle->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+    $sheet->getRowDimension(1)->setRowHeight(26);
+    $sheet->getStyle('A2:' . $lastCol . '2')->getFont()->setItalic(true)->setSize(9);
+    $sheet->getStyle('A2:' . $lastCol . '2')->getAlignment()->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+
+    $headers = [
+        'No', 'Tahun', 'Kabupaten', 'Penyuluh', 'Jenis Produk',
+        'Target NTE (Rp)', 'Target Produksi', 'Satuan',
+        'Realisasi NTE (Rp)', 'Realisasi Produksi',
+        'Capaian NTE (%)', 'Capaian Produksi (%)', 'Keterangan',
+    ];
+    $headerRow = 3;
+    $sheet->fromArray($headers, null, 'A' . $headerRow);
+
+    $headerStyle = $sheet->getStyle('A' . $headerRow . ':' . $lastCol . $headerRow);
+    $headerStyle->getFont()->setBold(true)->getColor()->setARGB('FFFFFFFF');
+    $headerStyle->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setARGB('FF2F855A');
+    $headerStyle->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER)->setWrapText(true);
+    $headerStyle->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+    $sheet->getRowDimension($headerRow)->setRowHeight(32);
+
+    $rowNo = $headerRow + 1;
+    $sumTarget = 0.0;
+    $sumRealisasi = 0.0;
+    foreach ($rows as $index => $t) {
+        $targetNte = (float) $t['target_nte'];
+        $targetJumlah = isset($t['target_jumlah_produksi']) ? (float) $t['target_jumlah_produksi'] : 0.0;
+        $satuan = trim((string) ($t['satuan_produksi'] ?? ''));
+        $realisasi = (float) $t['realisasi'];
+        $realisasiJumlah = isset($t['realisasi_jumlah']) ? (float) $t['realisasi_jumlah'] : 0.0;
+        $pct = $targetNte > 0 ? ($realisasi / $targetNte * 100) : null;
+        $pctVol = $targetJumlah > 0 ? ($realisasiJumlah / $targetJumlah * 100) : null;
+
+        $sumTarget += $targetNte;
+        $sumRealisasi += $realisasi;
+
+        $sheet->setCellValue('A' . $rowNo, $index + 1);
+        $sheet->setCellValue('B' . $rowNo, (int) $t['tahun']);
+        $sheet->setCellValueExplicit('C' . $rowNo, (string) $t['nama_kabupaten'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('D' . $rowNo, (string) $t['nama_penyuluh'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('E' . $rowNo, (string) ($t['nama_produk'] ?: 'Semua Produk'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValue('F' . $rowNo, $targetNte);
+        $sheet->setCellValue('G' . $rowNo, $targetJumlah > 0 ? $targetJumlah : '');
+        $sheet->setCellValueExplicit('H' . $rowNo, $satuan, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValue('I' . $rowNo, $realisasi);
+        $sheet->setCellValue('J' . $rowNo, $realisasiJumlah);
+        $sheet->setCellValue('K' . $rowNo, $pct === null ? '' : $pct);
+        $sheet->setCellValue('L' . $rowNo, $pctVol === null ? '' : $pctVol);
+        $sheet->setCellValueExplicit('M' . $rowNo, (string) ($t['keterangan'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+
+        $sheet->getStyle('F' . $rowNo . ':G' . $rowNo)->getNumberFormat()->setFormatCode('#,##0.00');
+        $sheet->getStyle('I' . $rowNo . ':J' . $rowNo)->getNumberFormat()->setFormatCode('#,##0.00');
+        $sheet->getStyle('K' . $rowNo . ':L' . $rowNo)->getNumberFormat()->setFormatCode('0.00"%"');
+
+        if ($index % 2 === 1) {
+            $sheet->getStyle('A' . $rowNo . ':' . $lastCol . $rowNo)
+                ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                ->getStartColor()->setARGB('FFF0FDF4');
+        }
+
+        $rowNo++;
+    }
+
+    $lastDataRow = $rowNo - 1;
+    $totalRow = $rowNo;
+    $sheet->mergeCells('A' . $totalRow . ':E' . $totalRow);
+    $sheet->setCellValue('A' . $totalRow, 'TOTAL');
+    $sheet->setCellValue('F' . $totalRow, $sumTarget);
+    $sheet->setCellValue('I' . $totalRow, $sumRealisasi);
+    $sheet->setCellValue('K' . $totalRow, $sumTarget > 0 ? ($sumRealisasi / $sumTarget * 100) : '');
+    $sheet->getStyle('F' . $totalRow)->getNumberFormat()->setFormatCode('#,##0.00');
+    $sheet->getStyle('I' . $totalRow)->getNumberFormat()->setFormatCode('#,##0.00');
+    $sheet->getStyle('K' . $totalRow)->getNumberFormat()->setFormatCode('0.00"%"');
+    $sheet->getStyle('A' . $totalRow . ':' . $lastCol . $totalRow)->getFont()->setBold(true);
+    $sheet->getStyle('A' . $totalRow . ':' . $lastCol . $totalRow)
+        ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+        ->getStartColor()->setARGB('FFE6F4EA');
+    $sheet->getStyle('A' . $totalRow)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+
+    $sheet->getStyle('A' . $headerRow . ':' . $lastCol . $totalRow)
+        ->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+
+    if ($rows) {
+        $sheet->getStyle('A' . ($headerRow + 1) . ':B' . $lastDataRow)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('H' . ($headerRow + 1) . ':H' . $lastDataRow)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle('E' . ($headerRow + 1) . ':E' . $lastDataRow)->getAlignment()->setWrapText(true);
+        $sheet->getStyle('M' . ($headerRow + 1) . ':M' . $lastDataRow)->getAlignment()->setWrapText(true);
+        $sheet->getStyle('D' . ($headerRow + 1) . ':D' . $lastDataRow)->getAlignment()->setWrapText(true);
+        $sheet->setAutoFilter('A' . $headerRow . ':' . $lastCol . $lastDataRow);
+    }
+
+    $widths = ['A' => 5, 'B' => 7, 'C' => 18, 'D' => 28, 'E' => 26, 'F' => 18, 'G' => 16, 'H' => 10, 'I' => 18, 'J' => 18, 'K' => 14, 'L' => 18, 'M' => 34];
+    foreach ($widths as $col => $width) {
+        $sheet->getColumnDimension($col)->setWidth($width);
+    }
+
+    $sheet->freezePane('A' . ($headerRow + 1));
+    $sheet->setSelectedCell('A' . ($headerRow + 1));
+
+    $filename = 'Target-NTE-' . $tahun;
+    if ($kabId > 0) $filename .= '-Kab-' . $kabId;
+    if ($penyuluhId > 0) $filename .= '-Penyuluh-' . $penyuluhId;
+    $filename .= '.xlsx';
+
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . addcslashes($filename, "\\\"") . '"; filename*=UTF-8\'\'' . rawurlencode($filename));
+    header('Cache-Control: max-age=0');
+    header('X-Content-Type-Options: nosniff');
+
+    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+    $writer->save('php://output');
+    exit;
+}
+
+$msg = ''; $msgType = '';
+
+// Handle POST - simpan target
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $action = $_POST['action'] ?? '';
+    
+    if ($action === 'save_target') {
+        $penyuluh_id = (int)$_POST['penyuluh_id'];
+        $jenis_produk_id = !empty($_POST['jenis_produk_id']) ? (int)$_POST['jenis_produk_id'] : null;
+        $tahun = (int)$_POST['tahun'];
+        $target_nte = parse_localized_number($_POST['target_nte'] ?? '0');
+        $target_jumlah = parse_localized_number($_POST['target_jumlah_produksi'] ?? '0');
+        $satuan_produksi = trim($_POST['satuan_produksi'] ?? '');
+        $keterangan = trim($_POST['keterangan'] ?? '');
+
+        if ($target_jumlah > 0 && $satuan_produksi === '') {
+            $msg = 'Jika mengisi target jumlah produksi, isi juga satuan (mis. kg, ton, m3).';
+            $msgType = 'danger';
+        } elseif (!$penyuluh_id || !$tahun || ($target_nte <= 0 && $target_jumlah <= 0)) {
+            $msg = 'Isi minimal salah satu: target NTE (Rp) atau target jumlah produksi (lebih dari 0).';
+            $msgType = 'danger';
+        } else {
+            $target_jumlah_db = $target_jumlah > 0 ? $target_jumlah : null;
+            $satuan_db = ($target_jumlah > 0 && $satuan_produksi !== '') ? $satuan_produksi : null;
+
+            $stmt = $db->prepare("SELECT id FROM target_nte WHERE penyuluh_id=? AND tahun=? AND ((? IS NULL AND jenis_produk_id IS NULL) OR jenis_produk_id=?)");
+            $stmt->bind_param('iiii', $penyuluh_id, $tahun, $jenis_produk_id, $jenis_produk_id);
+            $stmt->execute();
+            $check = $stmt->get_result();
+            if ($check->num_rows > 0) {
+                $existing_id = (int) $check->fetch_assoc()['id'];
+                $stmt = $db->prepare("UPDATE target_nte SET target_nte=?, target_jumlah_produksi=?, satuan_produksi=?, keterangan=?, updated_at=NOW() WHERE id=?");
+                $stmt->bind_param('ddssi', $target_nte, $target_jumlah_db, $satuan_db, $keterangan, $existing_id);
+                $stmt->execute();
+                $msg = 'Target berhasil diperbarui.';
+            } else {
+                $stmt = $db->prepare("INSERT INTO target_nte (penyuluh_id, jenis_produk_id, tahun, target_nte, target_jumlah_produksi, satuan_produksi, keterangan) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                $stmt->bind_param('iiiddss', $penyuluh_id, $jenis_produk_id, $tahun, $target_nte, $target_jumlah_db, $satuan_db, $keterangan);
+                $stmt->execute();
+                $msg = 'Target berhasil disimpan.';
+            }
+            $msgType = 'success';
+        }
+    } elseif ($action === 'delete_target') {
+        $del_id = (int)$_POST['target_id'];
+        $stmt = $db->prepare("DELETE FROM target_nte WHERE id=?");
+        $stmt->bind_param('i', $del_id);
+        $stmt->execute();
+        $msg = 'Target berhasil dihapus.'; $msgType = 'success';
+    }
+}
+
+// Filter
+$filter_tahun = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
+$filter_penyuluh = isset($_GET['penyuluh_id']) ? (int)$_GET['penyuluh_id'] : 0;
+$filter_kab = isset($_GET['kab_id']) ? (int)$_GET['kab_id'] : 0;
+
+// Download Excel sesuai filter yang sedang aktif (harus sebelum output HTML).
+if (($_GET['export'] ?? '') === 'excel') {
+    export_target_excel($db, $filter_tahun, $filter_penyuluh, $filter_kab);
+}
+
+// Data penyuluh
+$penyuluh_list = $db->query("SELECT p.id, p.nama_penyuluh, k.nama_kabupaten FROM penyuluh p JOIN kabupaten k ON p.kabupaten_id=k.id WHERE p.aktif=1 ORDER BY k.nama_kabupaten, p.nama_penyuluh");
+$penyuluh_rows = $penyuluh_list ? $penyuluh_list->fetch_all(MYSQLI_ASSOC) : [];
+$kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
+$produk_list = $db->query("SELECT jp.id, jp.nama_produk, kp.nama_kategori FROM jenis_produk jp LEFT JOIN kategori_produk kp ON jp.kategori_id=kp.id ORDER BY kp.nama_kategori, jp.nama_produk");
+
+// Target list
+$target_list = $db->query(target_list_sql($filter_tahun, $filter_penyuluh, $filter_kab));
 
 $tahun_options = range(date('Y')-2, date('Y')+2);
 
@@ -181,6 +353,9 @@ window.tailwind.config = { corePlugins: { preflight: false } };
       <i class="bi bi-plus-lg me-1"></i>Tambah Target
     </button>
     <a href="import_target.php" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import Target</a>
+    <a href="target.php?export=excel&amp;tahun=<?=$filter_tahun?>&amp;kab_id=<?=$filter_kab?>&amp;penyuluh_id=<?=$filter_penyuluh?>" class="btn btn-outline-success btn-sm" title="Download target sesuai filter yang aktif">
+      <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
+    </a>
   </div>
 </div>
 

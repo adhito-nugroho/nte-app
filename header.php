@@ -63,6 +63,9 @@ $appLogoOk = is_file($appLogoPath);
     <a href="import_target.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='import_target.php')?'active':'' ?>">
       <i class="bi bi-file-earmark-spreadsheet"></i> Import Target
     </a>
+    <a href="target.php?export=excel&amp;tahun=<?=date('Y')?>" class="nav-link">
+      <i class="bi bi-download"></i> Download Target NTE
+    </a>
     <div class="nav-section-label mt-2">Laporan</div>
     <a href="laporan_penyuluh.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='laporan_penyuluh.php')?'active':'' ?>">
       <i class="bi bi-people"></i> Status Penyuluh

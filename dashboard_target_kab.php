@@ -63,6 +63,7 @@ $real_q = $db->query("
         k.nama_kabupaten,
         COALESCE(jp.id, 0) AS produk_id,
         COALESCE(jp.nama_produk, kp2.nama_kategori, 'Lainnya') AS nama_produk,
+        COALESCE(jp.kategori_id, d.kategori_id) AS produk_kat_id,
         kp2.nama_kategori,
         SUM(d.nte_kth) AS realisasi
     FROM data_nte d
@@ -71,7 +72,7 @@ $real_q = $db->query("
     LEFT JOIN kategori_produk kp2 ON COALESCE(jp.kategori_id, d.kategori_id) = kp2.id
     WHERE CAST(d.tahun AS UNSIGNED) = $tahun_filter
       $kab_cond_d $kat_cond_d
-    GROUP BY k.id, k.nama_kabupaten, jp.id, jp.nama_produk, kp2.nama_kategori
+    GROUP BY k.id, k.nama_kabupaten, jp.id, jp.nama_produk, COALESCE(jp.kategori_id, d.kategori_id), kp2.nama_kategori
 ");
 
 // ─── Target per kabupaten per jenis produk ───────────────────────────────────
@@ -85,6 +86,7 @@ if ($mode === 'kabupaten') {
             k.nama_kabupaten,
             0 AS produk_id,
             tk.komoditas AS nama_produk,
+            NULL AS produk_kat_id,
             NULL AS nama_kategori,
             tk.target_nte AS target
         FROM target_kabupaten tk
@@ -101,6 +103,7 @@ if ($mode === 'kabupaten') {
             k.nama_kabupaten,
             COALESCE(jp2.id, 0) AS produk_id,
             COALESCE(jp2.nama_produk, 'Semua Produk') AS nama_produk,
+            jp2.kategori_id AS produk_kat_id,
             kp2.nama_kategori,
             SUM(t.target_nte) AS target
         FROM target_nte t
@@ -110,7 +113,7 @@ if ($mode === 'kabupaten') {
         LEFT JOIN kategori_produk kp2 ON jp2.kategori_id = kp2.id
         WHERE t.tahun = $tahun_filter
           $kab_cond_p $kat_cond_t
-        GROUP BY k.id, k.nama_kabupaten, jp2.id, jp2.nama_produk, kp2.nama_kategori
+        GROUP BY k.id, k.nama_kabupaten, jp2.id, jp2.nama_produk, jp2.kategori_id, kp2.nama_kategori
     ");
 }
 
@@ -120,28 +123,118 @@ $target_matrix    = [];
 $produk_map       = []; // produk_key => nama_produk
 $produk_kat_map   = []; // produk_key => nama_kategori
 
-function produk_key(int $produk_id, string $nama_produk): string {
-    // Gunakan nama produk (lowercase) sebagai kunci agar target & realisasi bisa dicocokkan
-    // meski ID berbeda (karena matching fuzzy saat import).
-    return strtolower(trim($nama_produk));
+// Kelompokkan nama produk target maupun realisasi ke satu komoditas baku.
+// Tujuannya agar baris target (mis. "Tanaman Pangan Hasil Agroforestry")
+// menyatu dengan baris realisasi (mis. "tanaman pangan") dalam satu baris.
+function canonical_komoditas(?string $nama, ?int $kategori_id = null): array {
+    $raw = trim((string) $nama);
+    $n = mb_strtolower(preg_replace('/\s+/u', ' ', $raw));
+
+    $labels = [
+        'log'                         => 'Log',
+        'hijauan makanan ternak'      => 'Hijauan Makanan Ternak',
+        'agroforestry tanaman pangan' => 'Agroforestry Tanaman Pangan',
+        'kerajinan bambu'             => 'Kerajinan Bambu',
+        'pembibitan'                  => 'Pembibitan',
+        'baglog jamur'                => 'Baglog Jamur',
+        'jamur segar'                 => 'Jamur Segar',
+        'ternak'                      => 'Ternak',
+        'tanaman hias'                => 'Tanaman Hias',
+        'pupuk organik'               => 'Pupuk Organik',
+        'buah'                        => 'Buah',
+        'wisata alam'                 => 'Wisata Alam',
+        'madu'                        => 'Madu',
+        'padi'                        => 'Padi',
+        'nira'                        => 'Nira',
+        'olahan siwalan'              => 'Olahan Siwalan',
+    ];
+
+    // Urutan penting: aturan yang lebih spesifik didahulukan
+    // (mis. "baglog" sebelum "jamur", "hijauan" sebelum "ternak").
+    $rules = [
+        ['baglog', 'baglog jamur'],
+        ['jamur', 'jamur segar'],
+        ['hijauan', 'hijauan makanan ternak'],
+        ['hmt', 'hijauan makanan ternak'],
+        ['agroforestry', 'agroforestry tanaman pangan'],
+        ['tanaman pangan', 'agroforestry tanaman pangan'],
+        ['jagung', 'agroforestry tanaman pangan'],
+        ['padi', 'padi'],
+        ['pembibitan', 'pembibitan'],
+        ['bibit', 'pembibitan'],
+        ['mangrove', 'pembibitan'],
+        ['nira', 'nira'],
+        ['gula', 'olahan siwalan'],
+        ['siwalan', 'nira'],
+        ['madu', 'madu'],
+        ['lebah', 'madu'],
+        ['ternak', 'ternak'],
+        ['kambing', 'ternak'],
+        ['sapi', 'ternak'],
+        ['pupuk', 'pupuk organik'],
+        ['kandang', 'pupuk organik'],
+        ['buah', 'buah'],
+        ['biji', 'buah'],
+        ['wisata', 'wisata alam'],
+        ['tiket', 'wisata alam'],
+        ['jasa lainnya', 'wisata alam'],
+        ['tanaman hias', 'tanaman hias'],
+        ['hias', 'tanaman hias'],
+        ['bambu', 'kerajinan bambu'],
+        ['rotan', 'kerajinan bambu'],
+        ['nipah', 'kerajinan bambu'],
+        ['sagu', 'kerajinan bambu'],
+        ['aren', 'nira'],
+        ['kayu', 'log'],
+        ['jati', 'log'],
+        ['joglo', 'log'],
+        ['meja', 'log'],
+        ['lemari', 'log'],
+        ['pintu', 'log'],
+    ];
+
+    foreach ($rules as [$needle, $key]) {
+        if ($n !== '' && str_contains($n, $needle)) {
+            return [$key, $labels[$key], true];
+        }
+    }
+
+    // Cadangan: cocokkan lewat kategori produk.
+    $byKat = [
+        2 => 'tanaman hias', 3 => 'log', 4 => 'hijauan makanan ternak', 5 => 'ternak',
+        7 => 'agroforestry tanaman pangan', 8 => 'buah', 9 => 'kerajinan bambu',
+        10 => 'kerajinan bambu', 11 => 'jamur segar', 12 => 'nira', 13 => 'wisata alam',
+        15 => 'madu', 17 => 'pupuk organik', 21 => 'log', 25 => 'ternak', 26 => 'nira',
+        27 => 'hijauan makanan ternak', 28 => 'pembibitan', 29 => 'padi',
+    ];
+    if ($kategori_id && isset($byKat[$kategori_id])) {
+        $key = $byKat[$kategori_id];
+        return [$key, $labels[$key], true];
+    }
+
+    return [$n !== '' ? $n : 'lainnya', $raw !== '' ? $raw : 'Lainnya', false];
 }
 
 if ($real_q) {
     while ($r = $real_q->fetch_assoc()) {
-        $pk = produk_key((int)$r['produk_id'], $r['nama_produk']);
-        $realisasi_matrix[$pk][(int)$r['kab_id']] = (float)$r['realisasi'];
-        $produk_map[$pk] = $r['nama_produk'];
-        $produk_kat_map[$pk] = $r['nama_kategori'] ?? '';
+        [$pk, $label, $standard] = canonical_komoditas($r['nama_produk'], isset($r['produk_kat_id']) ? (int) $r['produk_kat_id'] : null);
+        $kid = (int) $r['kab_id'];
+        $realisasi_matrix[$pk][$kid] = ($realisasi_matrix[$pk][$kid] ?? 0) + (float) $r['realisasi'];
+        if (!isset($produk_map[$pk])) {
+            $produk_map[$pk] = $label;
+            $produk_kat_map[$pk] = $standard ? '' : ($r['nama_kategori'] ?? '');
+        }
     }
 }
 
 if ($target_q) {
     while ($r = $target_q->fetch_assoc()) {
-        $pk = produk_key((int)$r['produk_id'], $r['nama_produk']);
-        $target_matrix[$pk][(int)$r['kab_id']] = (float)$r['target'];
+        [$pk, $label, $standard] = canonical_komoditas($r['nama_produk'], isset($r['produk_kat_id']) ? (int) $r['produk_kat_id'] : null);
+        $kid = (int) $r['kab_id'];
+        $target_matrix[$pk][$kid] = ($target_matrix[$pk][$kid] ?? 0) + (float) $r['target'];
         if (!isset($produk_map[$pk])) {
-            $produk_map[$pk] = $r['nama_produk'];
-            $produk_kat_map[$pk] = $r['nama_kategori'] ?? '';
+            $produk_map[$pk] = $label;
+            $produk_kat_map[$pk] = $standard ? '' : ($r['nama_kategori'] ?? '');
         }
     }
 }
@@ -746,7 +839,7 @@ require_once 'header.php';
       <!-- Toggle mode target -->
       <div class="col-12 col-md-auto ms-md-auto d-flex align-items-end">
         <div class="btn-group btn-group-sm" role="group" aria-label="Mode target">
-          <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>&mode=kabupaten"
+          <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=0&mode=kabupaten"
              class="btn <?= $mode === 'kabupaten' ? 'btn-success' : 'btn-outline-success' ?>"
              title="Gunakan target resmi per kabupaten dari dokumen rekap">
             <i class="bi bi-geo-alt-fill me-1"></i>Target Kabupaten
@@ -785,7 +878,7 @@ require_once 'header.php';
     <div class="stat-card w-100">
       <div class="d-flex align-items-center justify-content-between">
         <div>
-          <div class="stat-label">Total Target NTE</div>
+          <div class="stat-label">Total Target <?= $mode === 'penyuluh' ? 'Penyuluh' : 'Kabupaten' ?></div>
           <div class="stat-value" style="font-size:1.1rem"><?= $total_target > 0 ? fmt_rp($total_target, true) : 'Rp 0' ?></div>
         </div>
         <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-bullseye text-success"></i></div>
@@ -909,7 +1002,7 @@ require_once 'header.php';
         &nbsp;
         <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:#1e6f5c;margin-right:4px"></span>Capaian
       </span>
-      <a href="?export=excel&tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>"
+      <a href="?export=excel&tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>&mode=<?= $mode ?>"
          class="btn btn-outline-success btn-sm py-0 px-2"
          style="font-size:11px;line-height:1.8"
          title="Unduh laporan Excel sesuai filter aktif"
@@ -1096,7 +1189,7 @@ require_once 'header.php';
         <tr>
           <td style="padding:11px 16px;color:#a0aec0"><?= $no ?></td>
           <td style="padding:11px 14px">
-            <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kid ?>&kat_id=<?= $kat_filter ?>"
+            <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kid ?>&kat_id=<?= $kat_filter ?>&mode=<?= $mode ?>"
                style="font-weight:600;color:#2d3748;text-decoration:none">
               <?= h(mb_convert_case($kab['nama_kabupaten'], MB_CASE_TITLE, 'UTF-8')) ?>
             </a>

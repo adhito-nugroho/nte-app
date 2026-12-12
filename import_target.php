@@ -72,6 +72,104 @@ function split_komoditas_header(string $label): array {
     return [$name !== '' ? $name : trim($label), $unit];
 }
 
+// Pilih sheet yang berisi rincian penyuluh bila ada; jika tidak, pakai sheet aktif.
+function find_target_sheet(\PhpOffice\PhpSpreadsheet\Spreadsheet $spreadsheet): \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet {
+    foreach ($spreadsheet->getWorksheetIterator() as $ws) {
+        if (mb_strtolower(trim($ws->getTitle())) === 'rincian penyuluh') {
+            return $ws;
+        }
+    }
+    return $spreadsheet->getActiveSheet();
+}
+
+// Deteksi baris header komoditas dan baris awal data.
+// Mendukung template baru (baris "Komoditas" lalu baris nama komoditas)
+// maupun template lama (header langsung di baris ke-2).
+function detect_target_layout(array $rows): array {
+    $maxScan = min(count($rows), 30);
+    for ($i = 0; $i < $maxScan; $i++) {
+        $hasKomoditas = false;
+        foreach ($rows[$i] as $cell) {
+            if (mb_strtolower(trim((string) $cell)) === 'komoditas') {
+                $hasKomoditas = true;
+                break;
+            }
+        }
+        if ($hasKomoditas && isset($rows[$i + 1])) {
+            $next = $rows[$i + 1];
+            for ($c = 2; $c < count($next); $c += 2) {
+                if (trim((string) ($next[$c] ?? '')) !== '') {
+                    return [$i + 1, $i + 2];
+                }
+            }
+        }
+    }
+    return [1, 2];
+}
+
+// Peta komoditas file usulan ke jenis_produk target yang sudah baku.
+// Ini menjaga agar target tidak membuat kategori/produk duplikat.
+function canonical_target_produk_id(string $nama): ?int {
+    $key = mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $nama)));
+    $map = [
+        'log' => 44,
+        'hasil hutan kayu' => 44,
+        'hijauan makanan ternak' => 45,
+        'hmt' => 45,
+        'agroforestry tanaman pangan' => 46,
+        'agro' => 46,
+        'tanaman pangan hasil agroforestry' => 46,
+        'kerajinan bambu' => 52,
+        'bambu' => 52,
+        'rotan, sagu, nipah, aren, bambu' => 52,
+        'pembibitan' => 47,
+        'pembibitan mangrove' => 47,
+        'baglog' => 11,
+        'baglog jamur' => 11,
+        'jamur segar' => 15,
+        'olahan jamur' => 48,
+        'jamur' => 48,
+        'ternak' => 51,
+        'hasil wana ternak (silvopastura)' => 51,
+        'tanaman hias' => 2,
+        'pupuk organik' => 24,
+        'pupuk kandang' => 24,
+        'buah' => 49,
+        'buah-buahan dan biji-bijian' => 49,
+        'wisata alam' => 50,
+        'madu' => 54,
+        'lebah madu' => 54,
+        'padi' => 53,
+        'nira' => 12,
+    ];
+    return $map[$key] ?? null;
+}
+
+// Alias nama penyuluh agar file usulan tetap cocok dengan master
+// meskipun ejaan/gelar berbeda (mis. Syamsu -> Samsu Nastain).
+function target_penyuluh_alias_map(): array {
+    return [
+        'suwiyono' => 'Suwiyono, SP',
+        'soiman' => 'Soiman, SST',
+        'bisri' => 'AKHMAD BISRI, S.P.',
+        'sarpan' => 'Sarpan, Sp',
+        'syamsu' => 'Samsu Nastain, SP',
+        'dian anggraeni s, sp' => 'Dian Anggraeni Setyaningrum, S.P.',
+        'nali' => 'Nali, SP',
+        'dul rokim' => 'DUL ROKIM, S.P.',
+        "nur 'aisyah" => "NUR'AISYAH, S.P.",
+        'sri agus indaryani' => 'SRI AGUS INDARYANI, S.Hut.',
+        'umi chomsatur' => 'Umi Chomsatur R',
+        'gatot budi santoso' => 'GATOT BUDI SANTOSO',
+        'hartanti' => 'HARTANTI, S.P.',
+        'mujiyono' => 'MUJIYONO, S.P.',
+        'rizki pratama wp' => 'Rizki Pratama W. P.',
+        'sofyan' => 'Sofyan',
+        'muhammad sauqi al bana' => 'MUHAMMAD SAUQI AL BANA',
+        'imad aqil rabbani' => 'IMAD AQIL RABBANI',
+    ];
+}
+
 function excel_target_number($value): ?float {
     if ($value === null || $value === '') {
         return null;
@@ -191,11 +289,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_target'])) {
         } else {
             try {
                 $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($tmpPath);
-                $sheet = $spreadsheet->getActiveSheet();
+                $sheet = find_target_sheet($spreadsheet);
                 $rows = $sheet->toArray(null, true, true, false);
 
-                if (count($rows) < 3) {
-                    throw new RuntimeException('Format file tidak dikenali. Minimal harus ada 2 baris header dan 1 baris data.');
+                if (count($rows) < 2) {
+                    throw new RuntimeException('Format file tidak dikenali. File tidak memiliki baris data.');
                 }
 
                 $penyuluhOptions = fetch_penyuluh_options($db);
@@ -204,8 +302,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_target'])) {
                     throw new RuntimeException('Master penyuluh masih kosong.');
                 }
 
+                [$headerRowIdx, $dataStartIdx] = detect_target_layout($rows);
                 $pairs = [];
-                $headerRow = $rows[1] ?? [];
+                $headerRow = $rows[$headerRowIdx] ?? [];
                 $maxCols = max(array_map('count', $rows));
                 for ($col = 2; $col < $maxCols; $col += 2) {
                     $header = trim((string) ($headerRow[$col] ?? ''));
@@ -226,24 +325,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_target'])) {
                     throw new RuntimeException('Header komoditas tidak ditemukan. Pastikan pasangan kolom dimulai dari kolom C.');
                 }
 
+                $aliasMap = target_penyuluh_alias_map();
                 $db->begin_transaction();
-                foreach (array_slice($rows, 2) as $rowIndex => $row) {
-                    $excelRow = $rowIndex + 3;
+                if (!empty($_POST['replace'])) {
+                    $db->query("DELETE FROM target_nte WHERE tahun = " . (int) $tahun);
+                }
+
+                foreach (array_slice($rows, $dataStartIdx) as $rowIndex => $row) {
+                    $excelRow = $dataStartIdx + $rowIndex + 1;
                     $namaExcel = trim((string) ($row[1] ?? ''));
                     if ($namaExcel === '') {
                         continue;
                     }
 
-                    $penyuluhMatch = best_match($penyuluhOptions, $namaExcel);
-                    if (!$penyuluhMatch || $penyuluhMatch['score'] < $minPenyuluhScore) {
-                        $summary['skipped']++;
-                        $errors[] = "Baris $excelRow: penyuluh \"$namaExcel\" tidak punya kecocokan yang cukup kuat.";
-                        continue;
+                    // Cocokkan lewat alias dulu (lebih akurat), lalu fuzzy.
+                    $penyuluh = null;
+                    $aliasName = $aliasMap[mb_strtolower($namaExcel)] ?? null;
+                    if ($aliasName !== null) {
+                        foreach ($penyuluhOptions as $opt) {
+                            if (mb_strtolower(trim($opt['nama'])) === mb_strtolower($aliasName)) {
+                                $penyuluh = $opt;
+                                break;
+                            }
+                        }
                     }
 
-                    $penyuluh = $penyuluhMatch['item'];
-                    if ($penyuluhMatch['score'] < 0.80) {
-                        $warnings[] = "Baris $excelRow: \"$namaExcel\" dicocokkan ke \"" . $penyuluh['nama'] . "\" (" . round($penyuluhMatch['score'] * 100) . "%).";
+                    $penyuluhMatch = null;
+                    if ($penyuluh === null) {
+                        $penyuluhMatch = best_match($penyuluhOptions, $namaExcel);
+                        if (!$penyuluhMatch || $penyuluhMatch['score'] < $minPenyuluhScore) {
+                            $summary['skipped']++;
+                            $errors[] = "Baris $excelRow: penyuluh \"$namaExcel\" tidak punya kecocokan yang cukup kuat.";
+                            continue;
+                        }
+                        $penyuluh = $penyuluhMatch['item'];
+                        if ($penyuluhMatch['score'] < 0.80) {
+                            $warnings[] = "Baris $excelRow: \"$namaExcel\" dicocokkan ke \"" . $penyuluh['nama'] . "\" (" . round($penyuluhMatch['score'] * 100) . "%).";
+                        }
                     }
 
                     foreach ($pairs as $pair) {
@@ -262,21 +380,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_FILES['file_target'])) {
                             continue;
                         }
 
-                        $kategoriMatch = best_match($kategoriOptions, $pair['komoditas']);
-                        if ($kategoriMatch && $kategoriMatch['score'] >= $minKategoriScore) {
-                            $kategoriId = (int) $kategoriMatch['item']['id'];
-                            $kategoriName = $kategoriMatch['item']['nama'];
-                            if ($kategoriMatch['score'] < 0.80) {
-                                $warnings[] = "Kolom \"" . $pair['raw'] . "\" dicocokkan ke kategori \"$kategoriName\" (" . round($kategoriMatch['score'] * 100) . "%).";
-                            }
+                        $canonicalId = canonical_target_produk_id($pair['komoditas']);
+                        if ($canonicalId !== null) {
+                            $produkId = $canonicalId;
+                            $produkRow = $db->query("SELECT j.nama_produk FROM jenis_produk j WHERE j.id = " . (int) $produkId)->fetch_assoc();
+                            $kategoriName = $produkRow['nama_produk'] ?? $pair['komoditas'];
                         } else {
-                            $kategoriName = $pair['komoditas'];
-                            $kategoriId = get_or_create_kategori($db, $kategoriName);
-                            $kategoriOptions[] = ['id' => $kategoriId, 'nama' => $kategoriName];
-                            $warnings[] = "Kategori baru dibuat dari kolom \"" . $pair['raw'] . "\": $kategoriName.";
+                            $kategoriMatch = best_match($kategoriOptions, $pair['komoditas']);
+                            if ($kategoriMatch && $kategoriMatch['score'] >= $minKategoriScore) {
+                                $kategoriId = (int) $kategoriMatch['item']['id'];
+                                $kategoriName = $kategoriMatch['item']['nama'];
+                                if ($kategoriMatch['score'] < 0.80) {
+                                    $warnings[] = "Kolom \"" . $pair['raw'] . "\" dicocokkan ke kategori \"$kategoriName\" (" . round($kategoriMatch['score'] * 100) . "%).";
+                                }
+                            } else {
+                                $kategoriName = $pair['komoditas'];
+                                $kategoriId = get_or_create_kategori($db, $kategoriName);
+                                $kategoriOptions[] = ['id' => $kategoriId, 'nama' => $kategoriName];
+                                $warnings[] = "Kategori baru dibuat dari kolom \"" . $pair['raw'] . "\": $kategoriName.";
+                            }
+                            $produkId = get_or_create_target_produk($db, $kategoriName, $kategoriId);
                         }
 
-                        $produkId = get_or_create_target_produk($db, $kategoriName, $kategoriId);
                         $keterangan = 'Import target Excel: ' . ($file['name'] ?? 'file target') . ' | Komoditas: ' . $pair['raw'];
                         $result = upsert_target_row($db, (int) $penyuluh['id'], $produkId, $tahun, $targetNte, $targetJumlah, $satuan, $keterangan);
 
@@ -391,6 +516,14 @@ $alertTone = $msgType === 'success'
                    onchange="document.getElementById('file-name-display').textContent = this.files[0]?.name || 'Belum ada file dipilih'">
             <p class="mt-1.5 text-xs text-gray-500 mb-0">Import akan mencari nama penyuluh dan kategori terdekat, lalu menyimpan target per kategori.</p>
           </div>
+          <label class="flex items-start gap-2.5 mb-4 cursor-pointer select-none">
+            <input type="checkbox" name="replace" value="1" checked
+                   class="mt-0.5 w-4 h-4 rounded border-gray-300 text-emerald-700 focus:ring-emerald-700/20">
+            <span class="text-sm text-gray-700">
+              Ganti semua target tahun ini
+              <span class="block text-xs text-gray-500">Hapus target lama tahun terpilih sebelum import, agar hasilnya persis mengikuti file usulan.</span>
+            </span>
+          </label>
           <button type="submit" class="w-full flex items-center justify-center gap-2 px-4 py-3 bg-emerald-800 hover:bg-emerald-900 text-white text-sm font-semibold rounded-lg transition-colors shadow-sm active:scale-[0.98]">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1M12 12V4m0 8-3-3m3 3 3-3" />

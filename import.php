@@ -477,6 +477,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (isset($_FILES['file_excel']) || is
                     $bulanRaw = trim((string) ($row[$col['bulan']] ?? ''));
                     $barang_jasa = trim((string) ($row[$col['barang_jasa']] ?? ''));
                     $jenis_produk = trim((string) ($row[$col['jenis_produk']] ?? ''));
+                    $jenis_produk = normalize_produk_name($jenis_produk);
                     $jumlah = parseExcelNumber($row[$col['jumlah']] ?? 0);
                     $satuan = trim((string) ($row[$col['satuan']] ?? ''));
                     $nte_kth = parseExcelNumber($row[$col['nte']] ?? 0);

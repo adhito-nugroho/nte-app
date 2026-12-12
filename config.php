@@ -182,6 +182,24 @@ function import_expected_columns(): array {
     ];
 }
 
+// ── Normalisasi nama produk saat import ──────────────────────────────────────
+// Memetakan alias/nama lama dari file Excel ke nama kanonik di database.
+// Pencocokan: lowercase, buang spasi/tanda baca, lalu cari di tabel alias.
+// Tambahkan baris baru di $aliases untuk setiap perubahan nama produk.
+function normalize_produk_name(string $nama): string {
+    $aliases = [
+        // Format: 'kunci_normalized' => 'Nama Kanonik'
+        // Kunci = lowercase, hanya huruf dan angka.
+        'kerajinanberbahanbambu' => 'Bambu Batang',
+        'kerajinanbambu'         => 'Bambu Batang',
+        'bambu'                  => 'Bambu Batang',
+        // Tambahkan alias baru di sini
+    ];
+
+    $key = strtolower(preg_replace('/[^a-z0-9]/i', '', $nama));
+    return $aliases[$key] ?? $nama;
+}
+
 // Validasi satu baris data import. Return NULL bila valid,
 // atau string alasan penolakan (ditampilkan per baris).
 function validate_import_row(string $provinsi, string $kabupaten, string $penyuluh, string $tahunRaw, string $bulanRaw, float $jumlah, float $nte, int $tahunMin, int $tahunMax): ?string {

@@ -228,7 +228,7 @@ window.tailwind.config = { corePlugins: { preflight: false } };
             <th class="px-3 py-2.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide" style="min-width:150px">Kategori</th>
             <th class="px-3 py-2.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wide w-24">Aktivitas</th>
             <th class="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap" style="min-width:130px">Total NTE (Rp)</th>
-            <th class="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap" style="min-width:160px">Target / Capaian</th>
+            <th class="px-3 py-2.5 text-right text-xs font-semibold text-gray-500 uppercase tracking-wide whitespace-nowrap" style="min-width:160px">Target Penyuluh / Capaian</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-gray-100">

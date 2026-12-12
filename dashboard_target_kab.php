@@ -1,11 +1,15 @@
 <?php
 require_once 'config.php';
-$pageTitle = 'Capaian vs Target per Kabupaten';
 $db = getDB();
+
+ensure_target_kabupaten_table();
 
 $tahun_filter = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
 $kab_filter   = isset($_GET['kab_id']) ? (int) $_GET['kab_id'] : 0;
 $kat_filter   = isset($_GET['kat_id']) ? (int) $_GET['kat_id'] : 0;
+// mode: 'kabupaten' = target resmi per kab (target_kabupaten), 'penyuluh' = target per penyuluh (target_nte)
+$mode = (($_GET['mode'] ?? 'kabupaten') === 'penyuluh') ? 'penyuluh' : 'kabupaten';
+$pageTitle = $mode === 'penyuluh' ? 'Capaian vs Target Penyuluh' : 'Capaian vs Target Kabupaten';
 
 // ─── Daftar filter ────────────────────────────────────────────────────────────
 $kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
@@ -19,6 +23,8 @@ $tahun_list = $db->query("
         SELECT DISTINCT CAST(tahun AS UNSIGNED) y FROM data_nte
         UNION
         SELECT DISTINCT tahun y FROM target_nte
+        UNION
+        SELECT DISTINCT tahun y FROM target_kabupaten
     ) t ORDER BY y DESC
 ");
 $tahun_rows = $tahun_list ? $tahun_list->fetch_all(MYSQLI_ASSOC) : [];
@@ -69,23 +75,44 @@ $real_q = $db->query("
 ");
 
 // ─── Target per kabupaten per jenis produk ───────────────────────────────────
-$target_q = $db->query("
-    SELECT
-        k.id  AS kab_id,
-        k.nama_kabupaten,
-        COALESCE(jp2.id, 0) AS produk_id,
-        COALESCE(jp2.nama_produk, 'Semua Produk') AS nama_produk,
-        kp2.nama_kategori,
-        SUM(t.target_nte) AS target
-    FROM target_nte t
-    JOIN penyuluh p ON t.penyuluh_id = p.id
-    JOIN kabupaten k ON p.kabupaten_id = k.id
-    LEFT JOIN jenis_produk jp2 ON t.jenis_produk_id = jp2.id
-    LEFT JOIN kategori_produk kp2 ON jp2.kategori_id = kp2.id
-    WHERE t.tahun = $tahun_filter
-      $kab_cond_p $kat_cond_t
-    GROUP BY k.id, k.nama_kabupaten, jp2.id, jp2.nama_produk, kp2.nama_kategori
-");
+if ($mode === 'kabupaten') {
+    // Mode target resmi kabupaten: baca dari target_kabupaten
+    // Komoditas dicocokkan ke realisasi lewat nama (case-insensitive)
+    $kab_cond_tk = $kab_filter ? "AND tk.kabupaten_id = $kab_filter" : "";
+    $target_q = $db->query("
+        SELECT
+            tk.kabupaten_id AS kab_id,
+            k.nama_kabupaten,
+            0 AS produk_id,
+            tk.komoditas AS nama_produk,
+            NULL AS nama_kategori,
+            tk.target_nte AS target
+        FROM target_kabupaten tk
+        JOIN kabupaten k ON tk.kabupaten_id = k.id
+        WHERE tk.tahun = $tahun_filter
+          $kab_cond_tk
+        ORDER BY tk.urutan, tk.komoditas
+    ");
+} else {
+    // Mode target penyuluh: baca dari target_nte (perilaku lama)
+    $target_q = $db->query("
+        SELECT
+            k.id  AS kab_id,
+            k.nama_kabupaten,
+            COALESCE(jp2.id, 0) AS produk_id,
+            COALESCE(jp2.nama_produk, 'Semua Produk') AS nama_produk,
+            kp2.nama_kategori,
+            SUM(t.target_nte) AS target
+        FROM target_nte t
+        JOIN penyuluh p ON t.penyuluh_id = p.id
+        JOIN kabupaten k ON p.kabupaten_id = k.id
+        LEFT JOIN jenis_produk jp2 ON t.jenis_produk_id = jp2.id
+        LEFT JOIN kategori_produk kp2 ON jp2.kategori_id = kp2.id
+        WHERE t.tahun = $tahun_filter
+          $kab_cond_p $kat_cond_t
+        GROUP BY k.id, k.nama_kabupaten, jp2.id, jp2.nama_produk, kp2.nama_kategori
+    ");
+}
 
 // ─── Susun data ke matrix [produk][kab] ──────────────────────────────────────
 $realisasi_matrix = []; // [produk_key][kab_id] = nilai
@@ -283,7 +310,7 @@ if (($_GET['export'] ?? '') === 'excel') {
 
     $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
     $sheet = $spreadsheet->getActiveSheet();
-    $sheet->setTitle('Capaian vs Target');
+    $sheet->setTitle($mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten');
 
     // ── Styles helper ──────────────────────────────────────────────────────────
     $styleHeader = [
@@ -323,7 +350,7 @@ if (($_GET['export'] ?? '') === 'excel') {
     $row = 1;
 
     // Judul laporan
-    $judul = 'Laporan Capaian vs Target NTE per Kabupaten — Tahun ' . $tahun_filter;
+    $judul = 'Laporan Capaian vs Target NTE — ' . ($mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten') . ' — Tahun ' . $tahun_filter;
     $sheet->setCellValue('A' . $row, $judul);
     $sheet->getStyle('A' . $row)->applyFromArray([
         'font'      => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF1E6F5C']],
@@ -640,11 +667,36 @@ if (($_GET['export'] ?? '') === 'excel') {
 require_once 'header.php';
 ?>
 
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h5 class="mb-1 fw-700" style="color:#1a202c">
+      <?= $mode === 'penyuluh' ? 'Capaian vs Target Penyuluh' : 'Capaian vs Target Kabupaten' ?>
+    </h5>
+    <p class="text-muted mb-0" style="font-size:13px">
+      <?php if ($mode === 'penyuluh'): ?>
+        Membandingkan realisasi dengan target yang diinput per penyuluh, lalu diagregasi per kabupaten.
+      <?php else: ?>
+        Membandingkan realisasi dengan target resmi per kabupaten per komoditas.
+      <?php endif; ?>
+    </p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge <?= $mode === 'penyuluh' ? 'bg-primary' : 'bg-success' ?>" style="font-size:11px">
+      <i class="bi <?= $mode === 'penyuluh' ? 'bi-people-fill' : 'bi-geo-alt-fill' ?> me-1"></i>
+      Sumber target: <?= $mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten' ?>
+    </span>
+    <a href="<?= $mode === 'penyuluh' ? 'target.php' : 'target_kabupaten.php' ?>" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-pencil-square me-1"></i>Kelola <?= $mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten' ?>
+    </a>
+  </div>
+</div>
+
 <!-- Filter bar -->
 <div class="card mb-4">
   <div class="card-body py-3">
     <form method="GET" class="row g-2 align-items-end">
-      <div class="col-6 col-md-3">
+      <input type="hidden" name="mode" value="<?= h($mode) ?>">
+      <div class="col-6 col-md-2">
         <label class="form-label mb-1" style="font-size:12px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.4px">Tahun</label>
         <select name="tahun" class="form-select form-select-sm">
           <?php if (empty($tahun_rows)): ?>
@@ -667,6 +719,7 @@ require_once 'header.php';
           <?php endforeach; ?>
         </select>
       </div>
+      <?php if ($mode === 'penyuluh'): ?>
       <div class="col-6 col-md-3">
         <label class="form-label mb-1" style="font-size:12px;font-weight:600;color:#718096;text-transform:uppercase;letter-spacing:.4px">Kategori</label>
         <select name="kat_id" class="form-select form-select-sm">
@@ -678,18 +731,51 @@ require_once 'header.php';
           <?php endforeach; ?>
         </select>
       </div>
-      <div class="col-6 col-md-3 d-flex gap-2">
+      <?php endif; ?>
+      <div class="col-6 col-md-2 d-flex gap-2">
         <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
           <i class="bi bi-funnel-fill me-1"></i>Terapkan
         </button>
-        <a href="?export=excel&tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>"
+        <a href="?export=excel&tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>&mode=<?= $mode ?>"
            class="btn btn-outline-success btn-sm flex-shrink-0"
            title="Unduh laporan Excel sesuai filter aktif"
            aria-label="Unduh Excel">
           <i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel
         </a>
       </div>
+      <!-- Toggle mode target -->
+      <div class="col-12 col-md-auto ms-md-auto d-flex align-items-end">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Mode target">
+          <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>&mode=kabupaten"
+             class="btn <?= $mode === 'kabupaten' ? 'btn-success' : 'btn-outline-success' ?>"
+             title="Gunakan target resmi per kabupaten dari dokumen rekap">
+            <i class="bi bi-geo-alt-fill me-1"></i>Target Kabupaten
+          </a>
+          <a href="?tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>&mode=penyuluh"
+             class="btn <?= $mode === 'penyuluh' ? 'btn-success' : 'btn-outline-success' ?>"
+             title="Gunakan target yang diinput per penyuluh">
+            <i class="bi bi-people-fill me-1"></i>Target Penyuluh
+          </a>
+        </div>
+      </div>
     </form>
+    <?php if ($mode === 'kabupaten'): ?>
+    <div class="mt-2 d-flex align-items-center gap-2" style="font-size:12px;color:#718096">
+      <i class="bi bi-info-circle text-success"></i>
+      Menampilkan target resmi per kabupaten per komoditas.
+      <a href="target_kabupaten.php?tahun=<?= $tahun_filter ?>" class="ms-1" style="font-size:12px">
+        <i class="bi bi-pencil-square me-1"></i>Kelola target kabupaten
+      </a>
+    </div>
+    <?php else: ?>
+    <div class="mt-2 d-flex align-items-center gap-2" style="font-size:12px;color:#718096">
+      <i class="bi bi-info-circle text-primary"></i>
+      Menampilkan target yang diinput per penyuluh (agregat per kabupaten).
+      <a href="target.php" class="ms-1" style="font-size:12px">
+        <i class="bi bi-pencil-square me-1"></i>Kelola target penyuluh
+      </a>
+    </div>
+    <?php endif; ?>
   </div>
 </div>
 
@@ -801,6 +887,9 @@ require_once 'header.php';
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
     <i class="bi bi-table text-success me-1"></i>
     <strong style="font-size:14px">Rincian Capaian vs Target per Komoditas per Kabupaten</strong>
+    <span class="ms-2 badge <?= $mode === 'kabupaten' ? 'bg-success' : 'bg-primary' ?>" style="font-size:10px">
+      <?= $mode === 'kabupaten' ? 'Target Kabupaten' : 'Target Penyuluh' ?>
+    </span>
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap">
       <!-- Toggle sembunyikan komoditas tanpa data -->
       <label class="d-flex align-items-center gap-2 mb-0" style="cursor:pointer;font-size:12px;color:#4a5568;user-select:none"

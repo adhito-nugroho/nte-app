@@ -3,7 +3,10 @@ require_once 'config.php';
 $pageTitle = 'Dashboard';
 $db = getDB();
 
+ensure_target_kabupaten_table();
+
 $tahun_filter = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
+$sumber_target = (($_GET['sumber'] ?? 'kabupaten') === 'penyuluh') ? 'penyuluh' : 'kabupaten';
 
 $y_now = (int) date('Y');
 $m_now = (int) date('n');
@@ -20,7 +23,8 @@ $months_sql = '(SELECT 1 AS bln UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNI
 
 // === SUMMARY STATS ===
 $total_nte = $db->query("SELECT COALESCE(SUM(nte_kth),0) as total FROM data_nte WHERE tahun=$tahun_filter")->fetch_assoc()['total'];
-$total_target = $db->query("SELECT COALESCE(SUM(target_nte),0) as total FROM target_nte WHERE tahun=$tahun_filter")->fetch_assoc()['total'];
+$total_target_penyuluh = $db->query("SELECT COALESCE(SUM(target_nte),0) as total FROM target_nte WHERE tahun=$tahun_filter")->fetch_assoc()['total'];
+$total_target_kabupaten = $db->query("SELECT COALESCE(SUM(target_nte),0) as total FROM target_kabupaten WHERE tahun=$tahun_filter")->fetch_assoc()['total'];
 $total_transaksi = $db->query("SELECT COUNT(*) as c FROM data_nte WHERE tahun=$tahun_filter")->fetch_assoc()['c'];
 $total_penyuluh = $db->query("SELECT COUNT(*) as c FROM penyuluh WHERE aktif=1")->fetch_assoc()['c'];
 
@@ -44,7 +48,8 @@ if ($bulan_akhir_monitor < 1) {
     ")->fetch_assoc()['c'];
     $belum_input = (int) $total_penyuluh - $sudah_input;
 }
-$pct_realisasi = $total_target > 0 ? min(($total_nte / $total_target) * 100, 999) : 0;
+$pct_penyuluh = $total_target_penyuluh > 0 ? min(($total_nte / $total_target_penyuluh) * 100, 999) : 0;
+$pct_kabupaten = $total_target_kabupaten > 0 ? min(($total_nte / $total_target_kabupaten) * 100, 999) : 0;
 
 // === NTE per bulan ===
 $nte_bulan = [];
@@ -68,7 +73,24 @@ $top_penyuluh = $db->query("
 // === NTE per kabupaten ===
 $nte_kab = $db->query("SELECT k.nama_kabupaten, SUM(d.nte_kth) as total FROM data_nte d JOIN kabupaten k ON d.kabupaten_id=k.id WHERE d.tahun=$tahun_filter GROUP BY k.id ORDER BY total DESC");
 
-// === Capaian vs Target per kabupaten (untuk section baru) ===
+// === Capaian vs Target per kabupaten ===
+// Sumber target dapat dipilih: target kabupaten (default) atau target penyuluh.
+if ($sumber_target === 'penyuluh') {
+    $target_kab_sub = "
+      SELECT p.kabupaten_id, SUM(tn.target_nte) AS total_target
+      FROM target_nte tn
+      JOIN penyuluh p ON tn.penyuluh_id = p.id
+      WHERE tn.tahun = $tahun_filter
+      GROUP BY p.kabupaten_id
+    ";
+} else {
+    $target_kab_sub = "
+      SELECT kabupaten_id, SUM(target_nte) AS total_target
+      FROM target_kabupaten
+      WHERE tahun = $tahun_filter
+      GROUP BY kabupaten_id
+    ";
+}
 $capaian_kab = $db->query("
   SELECT
     k.id,
@@ -83,11 +105,7 @@ $capaian_kab = $db->query("
     GROUP BY kabupaten_id
   ) r ON r.kabupaten_id = k.id
   LEFT JOIN (
-    SELECT p.kabupaten_id, SUM(tn.target_nte) AS total_target
-    FROM target_nte tn
-    JOIN penyuluh p ON tn.penyuluh_id = p.id
-    WHERE tn.tahun = $tahun_filter
-    GROUP BY p.kabupaten_id
+    $target_kab_sub
   ) t ON t.kabupaten_id = k.id
   WHERE r.total_realisasi > 0 OR t.total_target > 0
   ORDER BY k.nama_kabupaten
@@ -170,10 +188,10 @@ require_once 'header.php';
   </form>
 </div>
 
-<!-- Stat Cards -->
-<div class="row g-3 mb-4">
-  <div class="col-sm-6 col-xl-3">
-    <div class="stat-card">
+<!-- Stat Cards: Realisasi + dua jenis target -->
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-xl-4">
+    <div class="stat-card h-100">
       <div class="d-flex justify-content-between align-items-start mb-3">
         <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-currency-dollar" style="color:var(--primary)"></i></div>
         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700"><?=$tahun_filter?></span>
@@ -185,28 +203,55 @@ require_once 'header.php';
       </div>
     </div>
   </div>
-  <div class="col-sm-6 col-xl-3">
-    <div class="stat-card">
+  <div class="col-sm-6 col-xl-4">
+    <div class="stat-card h-100">
       <div class="d-flex justify-content-between align-items-start mb-3">
-        <div class="stat-icon" style="background:#fff5e6"><i class="bi bi-bullseye" style="color:#dd6b20"></i></div>
-        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">Target</span>
+        <div class="stat-icon" style="background:#ebf8ff"><i class="bi bi-people-fill" style="color:#2b6cb0"></i></div>
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-700">Target Penyuluh</span>
       </div>
       <div class="mt-2">
-        <p class="text-xs text-gray-500 mb-0.5">Total Target NTE</p>
-        <p class="text-2xl font-bold text-gray-900 leading-tight tabular-nums mb-0"><?=rupiah($total_target)?></p>
+        <p class="text-xs text-gray-500 mb-0.5">Total Target Penyuluh</p>
+        <p class="text-2xl font-bold text-gray-900 leading-tight tabular-nums mb-0"><?=rupiah($total_target_penyuluh)?></p>
         <div class="mt-3">
           <div class="flex items-center justify-between mb-1">
             <span class="text-xs text-gray-400">Capaian target</span>
-            <span class="text-xs font-semibold <?=($pct_realisasi>=100)?'text-emerald-600':(($pct_realisasi<50)?'text-red-600':'text-orange-600')?>"><?=persen_tanpa_pembulatan($pct_realisasi,2)?></span>
+            <span class="text-xs font-semibold <?=($pct_penyuluh>=100)?'text-emerald-600':(($pct_penyuluh<50)?'text-red-600':'text-orange-600')?>"><?=persen_tanpa_pembulatan($pct_penyuluh,2)?></span>
           </div>
           <div class="w-full bg-gray-200 rounded-full h-1.5">
-            <div class="h-1.5 rounded-full <?=($pct_realisasi>=100)?'bg-emerald-500':(($pct_realisasi<50)?'bg-red-500':'bg-orange-500')?>" style="width:<?=min($pct_realisasi,100)?>%"></div>
+            <div class="h-1.5 rounded-full <?=($pct_penyuluh>=100)?'bg-emerald-500':(($pct_penyuluh<50)?'bg-red-500':'bg-orange-500')?>" style="width:<?=min($pct_penyuluh,100)?>%"></div>
           </div>
+          <a href="dashboard_target_kab.php?tahun=<?=$tahun_filter?>&amp;mode=penyuluh" class="text-decoration-none d-inline-block mt-2" style="font-size:11px;color:#2b6cb0">Lihat detail target penyuluh &rarr;</a>
         </div>
       </div>
     </div>
   </div>
-  <div class="col-sm-6 col-xl-3">
+  <div class="col-sm-6 col-xl-4">
+    <div class="stat-card h-100">
+      <div class="d-flex justify-content-between align-items-start mb-3">
+        <div class="stat-icon" style="background:#fff5e6"><i class="bi bi-geo-alt-fill" style="color:#dd6b20"></i></div>
+        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">Target Kabupaten</span>
+      </div>
+      <div class="mt-2">
+        <p class="text-xs text-gray-500 mb-0.5">Total Target Kabupaten</p>
+        <p class="text-2xl font-bold text-gray-900 leading-tight tabular-nums mb-0"><?=rupiah($total_target_kabupaten)?></p>
+        <div class="mt-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs text-gray-400">Capaian target</span>
+            <span class="text-xs font-semibold <?=($pct_kabupaten>=100)?'text-emerald-600':(($pct_kabupaten<50)?'text-red-600':'text-orange-600')?>"><?=persen_tanpa_pembulatan($pct_kabupaten,2)?></span>
+          </div>
+          <div class="w-full bg-gray-200 rounded-full h-1.5">
+            <div class="h-1.5 rounded-full <?=($pct_kabupaten>=100)?'bg-emerald-500':(($pct_kabupaten<50)?'bg-red-500':'bg-orange-500')?>" style="width:<?=min($pct_kabupaten,100)?>%"></div>
+          </div>
+          <a href="dashboard_target_kab.php?tahun=<?=$tahun_filter?>&amp;mode=kabupaten" class="text-decoration-none d-inline-block mt-2" style="font-size:11px;color:#dd6b20">Lihat detail target kabupaten &rarr;</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stat Cards: monitoring input penyuluh -->
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
     <div class="stat-card">
       <div class="d-flex justify-content-between align-items-start mb-3">
         <div class="stat-icon" style="background:#ebf8ff"><i class="bi bi-person-check" style="color:#2b6cb0"></i></div>
@@ -228,7 +273,7 @@ require_once 'header.php';
       </div>
     </div>
   </div>
-  <div class="col-sm-6 col-xl-3">
+  <div class="col-md-6">
     <div class="stat-card">
       <div class="d-flex justify-content-between align-items-start mb-3">
         <div class="stat-icon" style="background:#fff5f5"><i class="bi bi-person-x" style="color:#c53030"></i></div>
@@ -300,10 +345,10 @@ require_once 'header.php';
   <div class="col-lg-7">
     <div class="card h-100">
       <div class="card-header d-flex justify-content-between align-items-center">
-        <h6><i class="bi bi-trophy me-2 text-success"></i>Top 10 Penyuluh - Realisasi vs Target</h6>
+        <h6><i class="bi bi-trophy me-2 text-success"></i>Top 10 Penyuluh - Realisasi vs Target Penyuluh</h6>
         <a href="laporan_penyuluh.php" class="btn btn-sm btn-outline-secondary" style="font-size:11px">Semua</a>
       </div>
-      <div class="card-body p-0">
+      <div class="card-body p-0" style="overflow-x:auto">
         <table class="table table-clean table-hover mb-0">
           <thead>
             <tr>
@@ -352,11 +397,33 @@ require_once 'header.php';
 <!-- Capaian vs Target per Kabupaten -->
 <?php if (!empty($capaian_kab_rows)): ?>
 <div class="card mb-3">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h6 class="mb-0"><i class="bi bi-bullseye me-2 text-success"></i>Capaian vs Target NTE per Kabupaten <span class="fw-normal text-muted" style="font-size:12px">(<?= $tahun_filter ?>)</span></h6>
-    <a href="dashboard_target_kab.php?tahun=<?= $tahun_filter ?>" class="btn btn-sm btn-outline-success" style="font-size:11px">
-      <i class="bi bi-box-arrow-up-right me-1"></i>Lihat detail
-    </a>
+  <div class="card-header">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h6 class="mb-0">
+        <i class="bi bi-bullseye me-2 text-success"></i>Capaian vs Target NTE per Kabupaten
+        <span class="badge <?= $sumber_target === 'penyuluh' ? 'bg-primary' : 'bg-success' ?>" style="font-size:10px">
+          <?= $sumber_target === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten' ?>
+        </span>
+        <span class="fw-normal text-muted" style="font-size:12px">(<?= $tahun_filter ?>)</span>
+      </h6>
+      <div class="d-flex align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Sumber target">
+          <a href="?tahun=<?= $tahun_filter ?>&amp;sumber=kabupaten"
+             class="btn <?= $sumber_target === 'kabupaten' ? 'btn-success' : 'btn-outline-success' ?>"
+             style="font-size:11px">
+            <i class="bi bi-geo-alt-fill me-1"></i>Target Kabupaten
+          </a>
+          <a href="?tahun=<?= $tahun_filter ?>&amp;sumber=penyuluh"
+             class="btn <?= $sumber_target === 'penyuluh' ? 'btn-primary' : 'btn-outline-primary' ?>"
+             style="font-size:11px">
+            <i class="bi bi-people-fill me-1"></i>Target Penyuluh
+          </a>
+        </div>
+        <a href="dashboard_target_kab.php?tahun=<?= $tahun_filter ?>&amp;mode=<?= $sumber_target ?>" class="btn btn-sm btn-outline-success" style="font-size:11px">
+          <i class="bi bi-box-arrow-up-right me-1"></i>Lihat detail
+        </a>
+      </div>
+    </div>
   </div>
   <div class="card-body">
     <div class="row g-3">

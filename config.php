@@ -45,6 +45,85 @@ function h($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+// ── Target Kabupaten ──────────────────────────────────────────────
+// Data awal mengikuti dokumen "Rekap Komoditas per Kabupaten (Rupiah)".
+// Format baris: [urutan, komoditas, bojonegoro, tuban, lamongan, gresik].
+function target_kabupaten_seed_data(): array {
+    return [
+        [1,  'Log',                          5061485000,  2077500000,  899000000,   0         ],
+        [2,  'Hijauan Makanan Ternak',         21078000,   173200000,   30400000,   6000000   ],
+        [3,  'Agroforestry Tanaman Pangan', 42245466000, 50400000000, 5198000000, 4888000000  ],
+        [4,  'Kerajinan Bambu',               498670000,   247260000,  130000000,   0         ],
+        [5,  'Pembibitan',                           0,   195000000,          0,   0         ],
+        [6,  'Baglog Jamur',                   25000000,    10000000,    4500000,   0         ],
+        [7,  'Jamur Segar',                     7200000,    64500000,    9000000,   0         ],
+        [8,  'Olahan Jamur',                          0,           0,          0,   0         ],
+        [9,  'Ternak',                        1157500000,   358200000,  225000000, 262500000  ],
+        [10, 'Tanaman Hias',                          0,     3000000,          0,   0         ],
+        [11, 'Pupuk Organik',                  20000000,    19200000,          0,   0         ],
+        [12, 'Buah',                           112500000,   599000000,          0,   0         ],
+        [13, 'Wisata Alam',                           0,   465000000,          0,   0         ],
+        [14, 'Madu',                                  0,     3000000,          0,  21000000  ],
+        [15, 'Padi',                            50339055,           0,  37960000000, 0         ],
+        [16, 'Nira',                                  0,    24000000,          0,   0         ],
+    ];
+}
+
+// Pastikan tabel target_kabupaten sudah ada dan terisi data awal 2026.
+// Aman dipanggil berulang kali (idempotent).
+function ensure_target_kabupaten_table(): void {
+    static $done = false;
+    if ($done) {
+        return;
+    }
+
+    $db = getDB();
+    $db->query("
+      CREATE TABLE IF NOT EXISTS target_kabupaten (
+        id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        kabupaten_id INT NOT NULL,
+        komoditas    VARCHAR(100) NOT NULL,
+        tahun        SMALLINT UNSIGNED NOT NULL,
+        target_nte   DECIMAL(20,0) NOT NULL DEFAULT 0,
+        urutan       TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        updated_at   TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_kab_kom_tahun (kabupaten_id, komoditas, tahun),
+        KEY idx_tahun (tahun)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+    ");
+
+    $total = (int) $db->query("SELECT COUNT(*) AS c FROM target_kabupaten")->fetch_assoc()['c'];
+    if ($total === 0) {
+        $kabQ = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
+        $kabMap = [];
+        while ($k = $kabQ->fetch_assoc()) {
+            $kabMap[strtolower(trim($k['nama_kabupaten']))] = (int) $k['id'];
+        }
+
+        $kabKeys = ['bojonegoro', 'tuban', 'lamongan', 'gresik'];
+        $stmt = $db->prepare("INSERT IGNORE INTO target_kabupaten (kabupaten_id, komoditas, tahun, target_nte, urutan) VALUES (?, ?, 2026, ?, ?)");
+        foreach (target_kabupaten_seed_data() as $row) {
+            [$urutan, $komoditas, $bjn, $tbn, $lmn, $gsk] = $row;
+            $vals = [$bjn, $tbn, $lmn, $gsk];
+            foreach ($kabKeys as $i => $kabKey) {
+                if (!isset($kabMap[$kabKey])) {
+                    continue;
+                }
+                if ($vals[$i] <= 0) {
+                    continue;
+                }
+                $kabId = $kabMap[$kabKey];
+                $v = (int) $vals[$i];
+                $stmt->bind_param('isii', $kabId, $komoditas, $v, $urutan);
+                $stmt->execute();
+            }
+        }
+        $stmt->close();
+    }
+
+    $done = true;
+}
+
 function parse_localized_number($value) {
     if (is_numeric($value)) {
         return (float) $value;

@@ -1,6 +1,6 @@
 <?php
 require_once 'config.php';
-$pageTitle = 'Import Target NTE';
+$pageTitle = 'Import Target Penyuluh';
 $db = getDB();
 
 $colTj = $db->query("SHOW COLUMNS FROM target_nte LIKE 'target_jumlah_produksi'");
@@ -326,12 +326,17 @@ window.tailwind.config = { corePlugins: { preflight: false } };
 
 <div class="flex items-start justify-between gap-4">
   <div>
-    <h1 class="text-xl font-semibold text-gray-900 mb-1">Import Target NTE</h1>
-    <p class="text-sm text-gray-500 mb-0">Upload file target matrix: nama penyuluh di kolom B, komoditas mulai kolom C, pasangan volume dan Rp.</p>
+    <h1 class="text-xl font-semibold text-gray-900 mb-1">Import Target Penyuluh</h1>
+    <p class="text-sm text-gray-500 mb-0">Upload file target matrix: nama penyuluh di kolom B, komoditas mulai kolom C, pasangan volume dan Rp. Target ini terpisah dari target kabupaten.</p>
   </div>
-  <a href="target.php" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap">
-    <i class="bi bi-arrow-left"></i>Daftar Target
-  </a>
+  <div class="flex items-center gap-2">
+    <a href="import_target_kabupaten.php" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap">
+      <i class="bi bi-geo-alt"></i>Import Target Kabupaten
+    </a>
+    <a href="target.php" class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors whitespace-nowrap">
+      <i class="bi bi-arrow-left"></i>Daftar Target Penyuluh
+    </a>
+  </div>
 </div>
 
 <?php if ($msg): ?>

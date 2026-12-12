@@ -133,7 +133,7 @@ require_once 'header.php';
   <div class="col-sm-6 col-xl-3">
     <div class="stat-card">
       <div class="stat-value stat-value-money"><?=rupiah($total_target)?></div>
-      <div class="stat-label">Total Target NTE</div>
+      <div class="stat-label">Total Target Penyuluh</div>
       <div class="stat-change text-muted"><?=$pct_target === null ? 'Belum ada target' : 'Capaian ' . persen_tanpa_pembulatan($pct_target, 2)?></div>
     </div>
   </div>
@@ -193,7 +193,7 @@ require_once 'header.php';
             <th>Kabupaten</th>
             <th class="text-end">Transaksi</th>
             <th class="text-end">Realisasi NTE</th>
-            <th class="text-end">Target</th>
+            <th class="text-end">Target Penyuluh</th>
             <th class="text-end">Capaian</th>
           </tr>
         </thead>

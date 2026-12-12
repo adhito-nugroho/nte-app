@@ -1,6 +1,6 @@
 <?php
 require_once 'config.php';
-$pageTitle = 'Input Target NTE';
+$pageTitle = 'Target Penyuluh';
 $db = getDB();
 
 $colTj = $db->query("SHOW COLUMNS FROM target_nte LIKE 'target_jumlah_produksi'");
@@ -134,11 +134,11 @@ function export_target_excel(mysqli $db, int $tahun, int $penyuluhId, int $kabId
     $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
     $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
     $sheet = $spreadsheet->getActiveSheet();
-    $sheet->setTitle('Target NTE ' . $tahun);
+    $sheet->setTitle('Target Penyuluh ' . $tahun);
 
     $lastCol = 'M';
     $sheet->mergeCells('A1:' . $lastCol . '1');
-    $sheet->setCellValue('A1', APP_NAME . ' - Target NTE Tahun ' . $tahun);
+    $sheet->setCellValue('A1', APP_NAME . ' - Target Penyuluh Tahun ' . $tahun);
     $sheet->mergeCells('A2:' . $lastCol . '2');
     $sheet->setCellValue('A2', APP_BRAND_ORG . ' | Kabupaten: ' . $kabLabel . ' | Penyuluh: ' . $penyuluhLabel . ' | Diunduh: ' . date('d-m-Y H:i'));
 
@@ -347,12 +347,20 @@ window.tailwind.config = { corePlugins: { preflight: false } };
 </script>
 <script src="https://cdn.tailwindcss.com"></script>
 
-<div class="d-flex justify-content-end align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+  <div>
+    <h5 class="mb-1 fw-700" style="color:#1a202c">Target Penyuluh</h5>
+    <p class="text-muted mb-0" style="font-size:13px">
+      Target NTE dan target produksi yang dibebankan ke masing-masing penyuluh.
+      Target ini <strong>berbeda</strong> dari target kabupaten.
+    </p>
+  </div>
   <div class="d-flex flex-wrap gap-2 justify-content-end">
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#targetModal" onclick="resetTargetForm()">
-      <i class="bi bi-plus-lg me-1"></i>Tambah Target
+      <i class="bi bi-plus-lg me-1"></i>Tambah Target Penyuluh
     </button>
-    <a href="import_target.php" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import Target</a>
+    <a href="import_target.php" class="btn btn-outline-primary btn-sm"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import Target Penyuluh</a>
+    <a href="target_kabupaten.php" class="btn btn-outline-secondary btn-sm"><i class="bi bi-geo-alt me-1"></i>Target Kabupaten</a>
     <a href="target.php?export=excel&amp;tahun=<?=$filter_tahun?>&amp;kab_id=<?=$filter_kab?>&amp;penyuluh_id=<?=$filter_penyuluh?>" class="btn btn-outline-success btn-sm" title="Download target sesuai filter yang aktif">
       <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
     </a>
@@ -371,7 +379,7 @@ window.tailwind.config = { corePlugins: { preflight: false } };
     <div class="modal-content border-0 shadow">
       <div class="modal-header border-0 pb-0">
         <div>
-          <h5 class="modal-title fw-600" id="targetModalLabel">Tambah Target</h5>
+          <h5 class="modal-title fw-600" id="targetModalLabel">Tambah Target Penyuluh</h5>
           <p class="text-muted mb-0" style="font-size:12px">Isi target nilai NTE dan/atau target produksi per penyuluh.</p>
         </div>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
@@ -528,7 +536,7 @@ window.tailwind.config = { corePlugins: { preflight: false } };
       <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-          <h2 class="text-sm font-semibold text-gray-800 mb-0">Daftar Target NTE Tahun <?=$filter_tahun?></h2>
+          <h2 class="text-sm font-semibold text-gray-800 mb-0">Daftar Target Penyuluh Tahun <?=$filter_tahun?></h2>
         </div>
       </div>
       <div>
@@ -681,7 +689,7 @@ function formatRupiah(el) {
 function fillTargetFormFromButton(btn) {
   const form = document.getElementById('targetForm');
   if (!form) return;
-  document.getElementById('targetModalLabel').textContent = 'Edit Target';
+  document.getElementById('targetModalLabel').textContent = 'Edit Target Penyuluh';
   const setValue = (selector, value) => {
     const el = form.querySelector(selector);
     if (el) el.value = value || '';
@@ -708,7 +716,7 @@ function resetTargetForm() {
   const form = document.getElementById('targetForm');
   if (!form) return;
   form.reset();
-  document.getElementById('targetModalLabel').textContent = 'Tambah Target';
+  document.getElementById('targetModalLabel').textContent = 'Tambah Target Penyuluh';
   const readable = document.getElementById('targetReadable');
   if (readable) readable.textContent = '';
 }

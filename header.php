@@ -58,21 +58,42 @@ $appLogoOk = is_file($appLogoPath);
     <a href="import.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='import.php')?'active':'' ?>">
       <i class="bi bi-file-earmark-arrow-up"></i> Import Data
     </a>
+
+    <div class="nav-section-label mt-2">Target Penyuluh</div>
     <a href="target.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='target.php')?'active':'' ?>">
-      <i class="bi bi-bullseye"></i> Input Target NTE
+      <i class="bi bi-people-fill"></i> Input Target Penyuluh
     </a>
     <a href="import_target.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='import_target.php')?'active':'' ?>">
-      <i class="bi bi-file-earmark-spreadsheet"></i> Import Target
+      <i class="bi bi-file-earmark-spreadsheet"></i> Import Target Penyuluh
     </a>
     <a href="target.php?export=excel&amp;tahun=<?=date('Y')?>" class="nav-link">
-      <i class="bi bi-download"></i> Download Target NTE
+      <i class="bi bi-download"></i> Download Target Penyuluh
     </a>
+
+    <div class="nav-section-label mt-2">Target Kabupaten</div>
+    <a href="target_kabupaten.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='target_kabupaten.php')?'active':'' ?>">
+      <i class="bi bi-geo-alt-fill"></i> Input Target Kabupaten
+    </a>
+    <a href="import_target_kabupaten.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='import_target_kabupaten.php')?'active':'' ?>">
+      <i class="bi bi-file-earmark-spreadsheet"></i> Import Target Kabupaten
+    </a>
+    <a href="target_kabupaten.php?export=excel&amp;tahun=<?=date('Y')?>" class="nav-link">
+      <i class="bi bi-download"></i> Download Target Kabupaten
+    </a>
+
     <div class="nav-section-label mt-2">Laporan</div>
-    <a href="dashboard_target_kab.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='dashboard_target_kab.php')?'active':'' ?>">
-      <i class="bi bi-bullseye"></i> Capaian vs Target Kab
+    <?php
+      $self = basename($_SERVER['PHP_SELF']);
+      $modeAktif = $_GET['mode'] ?? 'kabupaten';
+    ?>
+    <a href="dashboard_target_kab.php?mode=penyuluh" class="nav-link <?= ($self=='dashboard_target_kab.php' && $modeAktif==='penyuluh')?'active':'' ?>">
+      <i class="bi bi-people"></i> Capaian vs Target Penyuluh
+    </a>
+    <a href="dashboard_target_kab.php?mode=kabupaten" class="nav-link <?= ($self=='dashboard_target_kab.php' && $modeAktif!=='penyuluh')?'active':'' ?>">
+      <i class="bi bi-geo-alt"></i> Capaian vs Target Kabupaten
     </a>
     <a href="laporan_penyuluh.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='laporan_penyuluh.php')?'active':'' ?>">
-      <i class="bi bi-people"></i> Status Penyuluh
+      <i class="bi bi-person-check"></i> Status Penyuluh
     </a>
     <a href="laporan_produk.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='laporan_produk.php')?'active':'' ?>">
       <i class="bi bi-bar-chart-line"></i> Realisasi per Produk

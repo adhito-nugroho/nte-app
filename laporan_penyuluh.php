@@ -269,7 +269,7 @@ $total_nte_all = array_sum(array_column($rows_all, 'total_nte'));
             <th>Bulan Sudah Input</th>
             <th class="text-end">Transaksi</th>
             <th class="text-end">Realisasi NTE</th>
-            <th class="text-end">Target NTE</th>
+            <th class="text-end">Target Penyuluh</th>
             <th class="col-progress">Capaian</th>
           </tr>
         </thead>
@@ -373,7 +373,7 @@ $total_nte_all = array_sum(array_column($rows_all, 'total_nte'));
                             <th>Produk</th>
                             <th class="text-end" style="min-width:88px">Transaksi</th>
                             <th class="text-end">Realisasi NTE</th>
-                            <th class="text-end">Target NTE</th>
+                            <th class="text-end">Target Penyuluh</th>
                             <th style="min-width:110px">Capaian</th>
                           </tr>
                         </thead>

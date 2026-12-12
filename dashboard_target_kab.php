@@ -331,6 +331,7 @@ foreach ($chart_kom_raw as $item) {
 
 // ─── Data per penyuluh (khusus mode penyuluh) ────────────────────────────────
 $penyuluh_rows = [];
+$penyuluh_komoditas = [];
 $chart_p_labels = [];
 $chart_p_target = [];
 $chart_p_real   = [];
@@ -406,6 +407,65 @@ if ($mode === 'penyuluh') {
         $chart_p_target[] = round(((float) $pr['target']) / 1e6, 2);
         $chart_p_real[]   = round(((float) $pr['realisasi']) / 1e6, 2);
     }
+
+    // Detail capaian per penyuluh per komoditas (canonical)
+    $pt_q = $db->query("
+        SELECT
+            t.penyuluh_id,
+            COALESCE(jp.nama_produk, 'Semua Produk') AS nama_produk,
+            jp.kategori_id AS produk_kat_id,
+            SUM(t.target_nte) AS target
+        FROM target_nte t
+        JOIN penyuluh p ON t.penyuluh_id = p.id
+        LEFT JOIN jenis_produk jp ON t.jenis_produk_id = jp.id
+        WHERE t.tahun = $tahun_filter
+          $kab_cond_p $kat_cond_tgt
+        GROUP BY t.penyuluh_id, jp.id, jp.nama_produk, jp.kategori_id
+    ");
+    if ($pt_q) {
+        while ($r = $pt_q->fetch_assoc()) {
+            $pid = (int) $r['penyuluh_id'];
+            [$pk, $label] = canonical_komoditas($r['nama_produk'], isset($r['produk_kat_id']) ? (int) $r['produk_kat_id'] : null);
+            if (!isset($penyuluh_komoditas[$pid][$pk])) {
+                $penyuluh_komoditas[$pid][$pk] = ['nama' => $label, 'target' => 0.0, 'realisasi' => 0.0];
+            }
+            $penyuluh_komoditas[$pid][$pk]['target'] += (float) $r['target'];
+        }
+    }
+    $pr_q = $db->query("
+        SELECT
+            d.penyuluh_id,
+            COALESCE(jp.nama_produk, kp.nama_kategori, 'Lainnya') AS nama_produk,
+            COALESCE(jp.kategori_id, d.kategori_id) AS produk_kat_id,
+            SUM(d.nte_kth) AS realisasi
+        FROM data_nte d
+        JOIN penyuluh p ON d.penyuluh_id = p.id
+        LEFT JOIN jenis_produk jp ON d.jenis_produk_id = jp.id
+        LEFT JOIN kategori_produk kp ON COALESCE(jp.kategori_id, d.kategori_id) = kp.id
+        WHERE CAST(d.tahun AS UNSIGNED) = $tahun_filter
+          $kab_cond_p $kat_cond_rl
+        GROUP BY d.penyuluh_id, jp.id, jp.nama_produk, COALESCE(jp.kategori_id, d.kategori_id), kp.nama_kategori
+    ");
+    if ($pr_q) {
+        while ($r = $pr_q->fetch_assoc()) {
+            $pid = (int) $r['penyuluh_id'];
+            [$pk, $label] = canonical_komoditas($r['nama_produk'], isset($r['produk_kat_id']) ? (int) $r['produk_kat_id'] : null);
+            if (!isset($penyuluh_komoditas[$pid][$pk])) {
+                $penyuluh_komoditas[$pid][$pk] = ['nama' => $label, 'target' => 0.0, 'realisasi' => 0.0];
+            }
+            $penyuluh_komoditas[$pid][$pk]['realisasi'] += (float) $r['realisasi'];
+        }
+    }
+    // Urutkan komoditas tiap penyuluh: yang punya target dulu, lalu nama
+    foreach ($penyuluh_komoditas as $pid => &$komList) {
+        uasort($komList, function ($a, $b) {
+            $ta = (float) $a['target'] > 0 ? 0 : 1;
+            $tb = (float) $b['target'] > 0 ? 0 : 1;
+            if ($ta !== $tb) return $ta <=> $tb;
+            return strcasecmp($a['nama'], $b['nama']);
+        });
+    }
+    unset($komList);
 }
 
 // ─── Konstanta threshold capaian ─────────────────────────────────────────────
@@ -886,12 +946,21 @@ require_once 'header.php';
     font-size: 11px; font-weight: 700; background: #edf2f7; color: #4a5568;
   }
   .cvtp-rank.top { background: #2b6cb0; color: #fff; }
+  .cvtp-row-main { cursor: pointer; }
+  .cvtp-row-main:hover { background: #f7fafc !important; }
+  .cvtp-chevron { transition: transform .2s; color: #a0aec0; font-size: 12px; }
+  .cvtp-chevron.open { transform: rotate(90deg); color: #2b6cb0; }
+  .cvtp-kom-row td { background: #f8fafc; font-size: 12.5px; }
+  .cvtp-status-ok { background:#e8f5f1; color:#1e6f5c; }
+  .cvtp-status-no { background:#fde8e8; color:#c53030; }
+  .cvtp-status-na { background:#edf2f7; color:#718096; }
+  [x-cloak] { display: none !important; }
 </style>
 <div class="cvtp-hero d-flex flex-wrap justify-content-between align-items-start gap-3">
   <div>
     <div class="cvtp-hero-kicker"><i class="bi bi-people-fill me-1"></i>Laporan per penyuluh</div>
     <h5>Capaian vs Target Penyuluh</h5>
-    <p>Bandingkan realisasi NTE tiap penyuluh dengan target yang diinput. Ringkasan kabupaten di bawah hanya agregat dari target penyuluh.</p>
+    <p>Bandingkan realisasi NTE tiap penyuluh dengan target per komoditas — lihat mana yang sudah sesuai target dan mana yang belum.</p>
   </div>
   <div class="cvtp-actions d-flex align-items-center gap-2 flex-wrap">
     <span class="badge bg-white text-primary" style="font-size:11px;color:#2b6cb0!important">
@@ -1005,8 +1074,7 @@ require_once 'header.php';
     <?php else: ?>
     <div class="mt-2 d-flex align-items-center gap-2 flex-wrap" style="font-size:12px;color:#718096">
       <i class="bi bi-info-circle text-primary"></i>
-      Fokus halaman ini: <strong style="color:#2b6cb0">capaian tiap penyuluh</strong> dibanding targetnya.
-      Matriks kabupaten di bawah hanya agregat.
+      Fokus halaman ini: <strong style="color:#2b6cb0">capaian tiap penyuluh per komoditas</strong> dibanding targetnya.
       <a href="target.php" class="ms-1" style="font-size:12px">
         <i class="bi bi-pencil-square me-1"></i>Kelola target penyuluh
       </a>
@@ -1140,53 +1208,73 @@ require_once 'header.php';
 </div>
 
 <?php if ($mode === 'penyuluh'): ?>
-<!-- ─── Tabel utama: per Penyuluh ───────────────────────────────────────── -->
-<div class="card mb-4">
+<!-- ─── Tabel utama: per Penyuluh + detail komoditas ─────────────────────── -->
+<div class="card mb-4" x-data="{ openId: null }">
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
     <i class="bi bi-person-lines-fill text-primary me-1"></i>
-    <strong style="font-size:14px">Rincian Capaian vs Target per Penyuluh</strong>
-    <span class="badge" style="font-size:10px;background:#ebf8ff;color:#2b6cb0">Penyuluh aktif</span>
+    <strong style="font-size:14px">Detail Capaian per Penyuluh per Komoditas</strong>
+    <span class="badge" style="font-size:10px;background:#ebf8ff;color:#2b6cb0">Klik baris untuk buka detail</span>
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap" style="font-size:11px;color:#718096">
-      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#1e6f5c;margin-right:4px"></span>≥ <?= PCT_HIJAU ?>%</span>
-      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#ffc107;margin-right:4px"></span><?= PCT_KUNING ?>–<?= PCT_HIJAU - 1 ?>%</span>
-      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#dc3545;margin-right:4px"></span>&lt; <?= PCT_KUNING ?>%</span>
+      <span><span class="badge cvtp-status-ok" style="font-size:10px;padding:2px 6px;font-weight:600">Sesuai target</span></span>
+      <span><span class="badge cvtp-status-no" style="font-size:10px;padding:2px 6px;font-weight:600">Belum sesuai</span></span>
+      <span><span class="badge cvtp-status-na" style="font-size:10px;padding:2px 6px;font-weight:600">Tanpa target</span></span>
     </div>
   </div>
   <div class="card-body p-0">
     <?php if (empty($penyuluh_rows)): ?>
     <p class="text-muted text-center py-5 mb-0" style="font-size:13px">Belum ada penyuluh dengan target atau realisasi pada filter ini.</p>
     <?php else: ?>
-    <div style="overflow:auto;max-height:560px">
-      <table class="table table-hover mb-0" style="font-size:13px">
+    <div style="overflow:auto;max-height:640px">
+      <table class="table mb-0" style="font-size:13px">
         <thead style="position:sticky;top:0;z-index:2;background:#f8fafc">
           <tr>
             <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0;width:48px">#</th>
-            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Penyuluh</th>
+            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Penyuluh / Komoditas</th>
             <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Kabupaten</th>
             <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Target</th>
             <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Capaian</th>
             <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Selisih</th>
-            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0;min-width:150px">Progres</th>
+            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0;min-width:130px">Status / Progres</th>
           </tr>
         </thead>
         <tbody>
           <?php foreach ($penyuluh_rows as $i => $pr):
+            $pid  = (int) $pr['id'];
             $tgt  = (float) $pr['target'];
             $real = (float) $pr['realisasi'];
             $sls  = $real - $tgt;
             $pct  = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
             $inisial = mb_strtoupper(mb_substr(trim($pr['nama_penyuluh']), 0, 1));
+            $komItems = $penyuluh_komoditas[$pid] ?? [];
+            $nKom = count($komItems);
+            $nSesuai = 0; $nBelum = 0;
+            foreach ($komItems as $km) {
+                $kt = (float) $km['target'];
+                $kr = (float) $km['realisasi'];
+                if ($kt <= 0) continue;
+                if ($kr >= $kt) $nSesuai++; else $nBelum++;
+            }
           ?>
-          <tr>
+          <tr class="cvtp-row-main"
+              @click="openId = openId === <?= $pid ?> ? null : <?= $pid ?>"
+              :style="openId === <?= $pid ?> ? 'background:#ebf8ff' : ''"
+              role="button"
+              :aria-expanded="openId === <?= $pid ?> ? 'true' : 'false'">
             <td style="padding:10px 12px">
               <span class="cvtp-rank <?= $i < 3 ? 'top' : '' ?>"><?= $i + 1 ?></span>
             </td>
             <td style="padding:10px 12px">
               <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-chevron-right cvtp-chevron" :class="{ open: openId === <?= $pid ?> }"></i>
                 <span class="cvtp-avatar"><?= h($inisial) ?></span>
                 <div class="min-w-0">
                   <div style="font-weight:600;color:#2d3748;line-height:1.3"><?= h($pr['nama_penyuluh']) ?></div>
-                  <div style="font-size:11px;color:#a0aec0"><?= (int) $pr['trx'] ?> transaksi</div>
+                  <div style="font-size:11px;color:#a0aec0">
+                    <?= (int) $pr['trx'] ?> transaksi · <?= $nKom ?> komoditas
+                    <?php if ($nKom > 0): ?>
+                    · <span style="color:#1e6f5c"><?= $nSesuai ?> sesuai</span><?php if ($nBelum): ?>, <span style="color:#c53030"><?= $nBelum ?> belum</span><?php endif; ?>
+                    <?php endif; ?>
+                  </div>
                 </div>
               </div>
             </td>
@@ -1207,6 +1295,60 @@ require_once 'header.php';
               </div>
             </td>
           </tr>
+          <tr x-show="openId === <?= $pid ?>" x-cloak style="display:none">
+            <td colspan="7" style="padding:0;border-bottom:2px solid #bee3f8">
+              <?php if (empty($komItems)): ?>
+              <p class="text-muted mb-0 px-4 py-3" style="font-size:12px">Tidak ada detail komoditas untuk penyuluh ini.</p>
+              <?php else: ?>
+              <table class="table table-sm mb-0" style="font-size:12.5px">
+                <thead>
+                  <tr style="background:#edf2f7">
+                    <th style="padding:8px 12px 8px 52px;font-size:10px;font-weight:700;color:#718096;text-transform:uppercase;border:0;width:40%">Komoditas</th>
+                    <th class="text-end" style="padding:8px 12px;font-size:10px;font-weight:700;color:#718096;text-transform:uppercase;border:0">Target</th>
+                    <th class="text-end" style="padding:8px 12px;font-size:10px;font-weight:700;color:#718096;text-transform:uppercase;border:0">Capaian</th>
+                    <th class="text-end" style="padding:8px 12px;font-size:10px;font-weight:700;color:#718096;text-transform:uppercase;border:0">Selisih</th>
+                    <th class="text-center" style="padding:8px 12px;font-size:10px;font-weight:700;color:#718096;text-transform:uppercase;border:0;min-width:120px">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <?php foreach ($komItems as $km):
+                    $kt = (float) $km['target'];
+                    $kr = (float) $km['realisasi'];
+                    $ks = $kr - $kt;
+                    $kpct = $kt > 0 ? ($kr / $kt) * 100 : ($kr > 0 ? 999 : 0);
+                    if ($kt <= 0) {
+                        $statusLabel = 'Tanpa target';
+                        $statusCls = 'cvtp-status-na';
+                    } elseif ($kr >= $kt) {
+                        $statusLabel = 'Sesuai target';
+                        $statusCls = 'cvtp-status-ok';
+                    } else {
+                        $statusLabel = 'Belum sesuai';
+                        $statusCls = 'cvtp-status-no';
+                    }
+                  ?>
+                  <tr class="cvtp-kom-row">
+                    <td style="padding:8px 12px 8px 52px;border-color:#e2e8f0">
+                      <div style="font-weight:600;color:#2d3748"><?= h($km['nama']) ?></div>
+                      <?php if ($kt > 0): ?>
+                      <div style="font-size:11px;color:#a0aec0;margin-top:2px">
+                        <?= number_format(min($kpct, 999), 1, ',', '.') ?>% dari target
+                      </div>
+                      <?php endif; ?>
+                    </td>
+                    <td class="text-end" style="padding:8px 12px;border-color:#e2e8f0;white-space:nowrap;color:#4a5568"><?= fmt_rp($kt) ?></td>
+                    <td class="text-end" style="padding:8px 12px;border-color:#e2e8f0;white-space:nowrap;font-weight:600;color:<?= $kr > 0 ? '#2b6cb0' : '#a0aec0' ?>"><?= fmt_rp($kr) ?></td>
+                    <td class="text-end" style="padding:8px 12px;border-color:#e2e8f0;white-space:nowrap"><?= fmt_selisih($ks, $kt > 0 || $kr > 0) ?></td>
+                    <td class="text-center" style="padding:8px 12px;border-color:#e2e8f0">
+                      <span class="badge <?= $statusCls ?>" style="font-size:10px;padding:3px 8px;font-weight:600"><?= $statusLabel ?></span>
+                    </td>
+                  </tr>
+                  <?php endforeach; ?>
+                </tbody>
+              </table>
+              <?php endif; ?>
+            </td>
+          </tr>
           <?php endforeach; ?>
         </tbody>
       </table>
@@ -1216,21 +1358,13 @@ require_once 'header.php';
 </div>
 <?php endif; ?>
 
+<?php if ($mode === 'kabupaten'): ?>
 <!-- ─── Tabel Matrix: Komoditas × Kabupaten ─────────────────────────────── -->
 <div class="card mb-4" x-data="{ hideEmpty: true }">
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
-    <i class="bi bi-table <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?> me-1"></i>
-    <strong style="font-size:14px">
-      <?= $mode === 'penyuluh'
-        ? 'Agregat per Komoditas per Kabupaten'
-        : 'Rincian Capaian vs Target per Komoditas per Kabupaten' ?>
-    </strong>
-    <span class="ms-2 badge <?= $mode === 'kabupaten' ? 'bg-success' : 'bg-primary' ?>" style="font-size:10px">
-      <?= $mode === 'kabupaten' ? 'Target Kabupaten' : 'Dari Target Penyuluh' ?>
-    </span>
-    <?php if ($mode === 'penyuluh'): ?>
-    <span style="font-size:11px;color:#718096" class="d-none d-md-inline">Ringkasan wilayah — detail utama ada di tabel penyuluh di atas</span>
-    <?php endif; ?>
+    <i class="bi bi-table text-success me-1"></i>
+    <strong style="font-size:14px">Rincian Capaian vs Target per Komoditas per Kabupaten</strong>
+    <span class="ms-2 badge bg-success" style="font-size:10px">Target Kabupaten</span>
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap">
       <!-- Toggle sembunyikan komoditas tanpa data -->
       <label class="d-flex align-items-center gap-2 mb-0" style="cursor:pointer;font-size:12px;color:#4a5568;user-select:none"
@@ -1406,8 +1540,8 @@ require_once 'header.php';
 <div class="card mb-4">
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-3" style="background:#fff;border-bottom:1px solid #f0f0f0">
     <strong style="font-size:14px">
-      <i class="bi bi-geo-alt-fill <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?> me-2"></i>
-      <?= $mode === 'penyuluh' ? 'Ringkasan Wilayah (agregat target penyuluh)' : 'Ringkasan Capaian per Kabupaten' ?>
+      <i class="bi bi-geo-alt-fill text-success me-2"></i>
+      Ringkasan Capaian per Kabupaten
     </strong>
     <!-- Legenda threshold (satu tempat — ubah nilai PCT_HIJAU / PCT_KUNING di atas untuk ubah warna) -->
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap" style="font-size:11px;color:#718096">
@@ -1501,6 +1635,7 @@ require_once 'header.php';
     </table>
   </div>
 </div>
+<?php endif; // end mode kabupaten tables ?>
 
 <?php endif; // end if kab_active not empty ?>
 

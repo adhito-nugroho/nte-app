@@ -57,6 +57,74 @@ $kab_data = $db->query("
 ");
 
 $penyuluh_rows = $penyuluh_data ? $penyuluh_data->fetch_all(MYSQLI_ASSOC) : [];
+
+// Urutan default: realisasi terbesar. Klik judul kolom untuk mengurutkan
+// berdasarkan kolom lain (termasuk Capaian dan Target).
+$sort = strtolower(trim((string) ($_GET['sort'] ?? 'realisasi')));
+$dir = strtolower(trim((string) ($_GET['dir'] ?? 'desc'))) === 'asc' ? 'asc' : 'desc';
+$allowed_sorts = ['nama', 'kabupaten', 'transaksi', 'realisasi', 'target', 'capaian'];
+if (!in_array($sort, $allowed_sorts, true)) {
+    $sort = 'realisasi';
+}
+
+// Peringkat realisasi tetap dipakai untuk pewarnaan baris dan Top 10,
+// walaupun tabel sedang diurutkan berdasarkan kolom lain.
+$by_realisasi = $penyuluh_rows;
+usort($by_realisasi, function ($a, $b) {
+    $cmp = (float) $b['total_nte'] <=> (float) $a['total_nte'];
+    if ($cmp !== 0) return $cmp;
+    $cmp = (int) $b['jumlah_transaksi'] <=> (int) $a['jumlah_transaksi'];
+    if ($cmp !== 0) return $cmp;
+    return strcasecmp($a['nama_penyuluh'], $b['nama_penyuluh']);
+});
+$realisasi_rank = [];
+foreach ($by_realisasi as $i => $r) {
+    $realisasi_rank[(int) $r['id']] = $i + 1;
+}
+$top10 = array_slice($by_realisasi, 0, 10);
+
+usort($penyuluh_rows, function ($a, $b) use ($sort, $dir) {
+    switch ($sort) {
+        case 'nama':
+            $va = mb_strtolower($a['nama_penyuluh']);
+            $vb = mb_strtolower($b['nama_penyuluh']);
+            break;
+        case 'kabupaten':
+            $va = mb_strtolower($a['nama_kabupaten']);
+            $vb = mb_strtolower($b['nama_kabupaten']);
+            break;
+        case 'transaksi':
+            $va = (int) $a['jumlah_transaksi'];
+            $vb = (int) $b['jumlah_transaksi'];
+            break;
+        case 'target':
+            $va = (float) $a['total_target'];
+            $vb = (float) $b['total_target'];
+            break;
+        case 'capaian':
+            $ta = (float) $a['total_target'];
+            $tb = (float) $b['total_target'];
+            $va = $ta > 0 ? ((float) $a['total_nte'] / $ta) : null;
+            $vb = $tb > 0 ? ((float) $b['total_nte'] / $tb) : null;
+            break;
+        default:
+            $va = (float) $a['total_nte'];
+            $vb = (float) $b['total_nte'];
+    }
+
+    if ($sort === 'capaian') {
+        if ($va === null && $vb === null) return strcasecmp($a['nama_penyuluh'], $b['nama_penyuluh']);
+        if ($va === null) return 1;
+        if ($vb === null) return -1;
+    }
+
+    $cmp = $va <=> $vb;
+    if ($cmp === 0) {
+        return strcasecmp($a['nama_penyuluh'], $b['nama_penyuluh']);
+    }
+    return $dir === 'asc' ? $cmp : -$cmp;
+});
+
 $grand_total = array_sum(array_column($penyuluh_rows, 'total_nte'));
 $total_target = array_sum(array_column($penyuluh_rows, 'total_target'));
 $total_transaksi = array_sum(array_column($penyuluh_rows, 'jumlah_transaksi'));
@@ -78,9 +146,21 @@ $kab_rows = $kab_data ? $kab_data->fetch_all(MYSQLI_ASSOC) : [];
 $chart_bulan_data = json_encode(array_values($bulan_totals));
 $chart_kab_labels = json_encode(array_column($kab_rows, 'nama_kabupaten'));
 $chart_kab_data = json_encode(array_column($kab_rows, 'total'));
-$top10 = array_slice($penyuluh_rows, 0, 10);
 $chart_top_labels = json_encode(array_column($top10, 'nama_penyuluh'));
 $chart_top_data = json_encode(array_column($top10, 'total_nte'));
+
+// Helper tautan sorting: klik header untuk asc/desc, filter tetap terbawa.
+$sort_href = function (string $key, string $defaultDir = 'desc') use ($tahun_filter, $kab_filter, $sort, $dir): array {
+    $active = ($sort === $key);
+    $nextDir = $active ? ($dir === 'asc' ? 'desc' : 'asc') : $defaultDir;
+    $url = 'laporan_realisasi_penyuluh.php?' . http_build_query([
+        'tahun' => $tahun_filter,
+        'kab_id' => $kab_filter,
+        'sort' => $key,
+        'dir' => $nextDir,
+    ]);
+    return ['url' => $url, 'active' => $active, 'dir' => $dir];
+};
 
 require_once 'header.php';
 ?>
@@ -111,6 +191,8 @@ require_once 'header.php';
       <div class="col-md-2">
         <a href="laporan_realisasi_penyuluh.php?tahun=<?=$tahun_filter?>" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
       </div>
+      <input type="hidden" name="sort" value="<?=h($sort)?>">
+      <input type="hidden" name="dir" value="<?=h($dir)?>">
     </form>
   </div>
 </div>
@@ -169,11 +251,19 @@ require_once 'header.php';
   <div class="card-body"><canvas id="chartTop" height="90"></canvas></div>
 </div>
 
+<style>
+.sort-link { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.sort-link:hover { color: #1e6f5c; text-decoration: underline; }
+.sort-link .bi { font-size: 10px; opacity: .45; }
+.sort-link.active { color: #1e6f5c; font-weight: 600; }
+.sort-link.active .bi { opacity: 1; }
+</style>
+
 <div class="card">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <div>
       <h6><i class="bi bi-person-lines-fill me-2 text-success"></i>Tabel Realisasi per Penyuluh</h6>
-      <div class="text-muted mt-1" style="font-size:11px">Baris hijau menandai 5 realisasi tertinggi; baris oranye menandai 5 realisasi terendah.</div>
+      <div class="text-muted mt-1" style="font-size:11px">Baris hijau menandai 5 realisasi tertinggi; baris oranye menandai 5 realisasi terendah. Klik judul kolom untuk mengurutkan.</div>
     </div>
     <span class="badge bg-light text-dark border"><?=$total_penyuluh?> penyuluh</span>
   </div>
@@ -189,21 +279,27 @@ require_once 'header.php';
       <table class="table table-sm ranking-table mb-0">
         <thead>
           <tr>
-            <th class="ps-3">Penyuluh</th>
-            <th>Kabupaten</th>
-            <th class="text-end">Transaksi</th>
-            <th class="text-end">Realisasi NTE</th>
-            <th class="text-end">Target Penyuluh</th>
-            <th class="text-end">Capaian</th>
+            <?php $s = $sort_href('nama', 'asc'); ?>
+            <th class="ps-3"><a class="sort-link <?=$s['active']?'active':''?>" href="<?=h($s['url'])?>">Penyuluh <i class="bi <?=$s['active'] ? ($s['dir']==='asc'?'bi-caret-up-fill':'bi-caret-down-fill') : 'bi-arrow-down-up'?>"></i></a></th>
+            <?php $s = $sort_href('kabupaten', 'asc'); ?>
+            <th><a class="sort-link <?=$s['active']?'active':''?>" href="<?=h($s['url'])?>">Kabupaten <i class="bi <?=$s['active'] ? ($s['dir']==='asc'?'bi-caret-up-fill':'bi-caret-down-fill') : 'bi-arrow-down-up'?>"></i></a></th>
+            <?php $s = $sort_href('transaksi', 'desc'); ?>
+            <th class="text-end"><a class="sort-link <?=$s['active']?'active':''?>" href="<?=h($s['url'])?>">Transaksi <i class="bi <?=$s['active'] ? ($s['dir']==='asc'?'bi-caret-up-fill':'bi-caret-down-fill') : 'bi-arrow-down-up'?>"></i></a></th>
+            <?php $s = $sort_href('realisasi', 'desc'); ?>
+            <th class="text-end"><a class="sort-link <?=$s['active']?'active':''?>" href="<?=h($s['url'])?>">Realisasi NTE <i class="bi <?=$s['active'] ? ($s['dir']==='asc'?'bi-caret-up-fill':'bi-caret-down-fill') : 'bi-arrow-down-up'?>"></i></a></th>
+            <?php $s = $sort_href('target', 'desc'); ?>
+            <th class="text-end"><a class="sort-link <?=$s['active']?'active':''?>" href="<?=h($s['url'])?>">Target Penyuluh <i class="bi <?=$s['active'] ? ($s['dir']==='asc'?'bi-caret-up-fill':'bi-caret-down-fill') : 'bi-arrow-down-up'?>"></i></a></th>
+            <?php $s = $sort_href('capaian', 'desc'); ?>
+            <th class="text-end"><a class="sort-link <?=$s['active']?'active':''?>" href="<?=h($s['url'])?>">Capaian <i class="bi <?=$s['active'] ? ($s['dir']==='asc'?'bi-caret-up-fill':'bi-caret-down-fill') : 'bi-arrow-down-up'?>"></i></a></th>
           </tr>
         </thead>
         <tbody>
           <?php
           $rowCount = count($penyuluh_rows);
-          foreach($penyuluh_rows as $i => $row):
-            $rank = $i + 1;
-            $isTop = $rank <= min(5, $rowCount);
-            $isBottom = $rowCount > 5 && $rank > max(5, $rowCount - 5);
+          foreach($penyuluh_rows as $row):
+            $realRank = $realisasi_rank[(int) $row['id']] ?? 0;
+            $isTop = $realRank > 0 && $realRank <= min(5, $rowCount);
+            $isBottom = $rowCount > 5 && $realRank > max(5, $rowCount - 5);
             $rowClass = $isTop ? 'rank-top' : ($isBottom ? 'rank-bottom' : 'rank-neutral');
             $target = (float) $row['total_target'];
             $total = (float) $row['total_nte'];

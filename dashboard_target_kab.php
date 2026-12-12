@@ -329,6 +329,85 @@ foreach ($chart_kom_raw as $item) {
     $chart_kom_all_real[]   = round($item['real']   / 1e6, 2);
 }
 
+// ─── Data per penyuluh (khusus mode penyuluh) ────────────────────────────────
+$penyuluh_rows = [];
+$chart_p_labels = [];
+$chart_p_target = [];
+$chart_p_real   = [];
+$penyuluh_punya_target = 0;
+$penyuluh_punya_realisasi = 0;
+$total_penyuluh_tampil = 0;
+
+if ($mode === 'penyuluh') {
+    $kat_cond_tgt = '';
+    $kat_cond_rl  = '';
+    if ($kat_filter) {
+        $kat_cond_tgt = "AND COALESCE(jp.kategori_id, 0) = $kat_filter";
+        $kat_cond_rl  = "AND COALESCE(jp.kategori_id, d.kategori_id) = $kat_filter";
+    }
+
+    $p_q = $db->query("
+        SELECT
+            p.id,
+            p.nama_penyuluh,
+            p.aktif,
+            k.nama_kabupaten,
+            COALESCE(tg.target, 0) AS target,
+            COALESCE(rl.realisasi, 0) AS realisasi,
+            COALESCE(rl.trx, 0) AS trx
+        FROM penyuluh p
+        JOIN kabupaten k ON k.id = p.kabupaten_id
+        LEFT JOIN (
+            SELECT t.penyuluh_id, SUM(t.target_nte) AS target
+            FROM target_nte t
+            LEFT JOIN jenis_produk jp ON t.jenis_produk_id = jp.id
+            WHERE t.tahun = $tahun_filter
+              $kat_cond_tgt
+            GROUP BY t.penyuluh_id
+        ) tg ON tg.penyuluh_id = p.id
+        LEFT JOIN (
+            SELECT d.penyuluh_id, SUM(d.nte_kth) AS realisasi, COUNT(*) AS trx
+            FROM data_nte d
+            LEFT JOIN jenis_produk jp ON d.jenis_produk_id = jp.id
+            WHERE CAST(d.tahun AS UNSIGNED) = $tahun_filter
+              $kat_cond_rl
+            GROUP BY d.penyuluh_id
+        ) rl ON rl.penyuluh_id = p.id
+        WHERE p.aktif = 1
+          $kab_cond_p
+          AND (COALESCE(tg.target, 0) > 0 OR COALESCE(rl.realisasi, 0) > 0)
+        ORDER BY realisasi DESC, target DESC, p.nama_penyuluh
+    ");
+    $penyuluh_rows = $p_q ? $p_q->fetch_all(MYSQLI_ASSOC) : [];
+    $total_penyuluh_tampil = count($penyuluh_rows);
+    foreach ($penyuluh_rows as $pr) {
+        if ((float) $pr['target'] > 0) {
+            $penyuluh_punya_target++;
+        }
+        if ((float) $pr['realisasi'] > 0) {
+            $penyuluh_punya_realisasi++;
+        }
+    }
+
+    // Chart: top 12 penyuluh by max(target, realisasi)
+    $chart_p_src = $penyuluh_rows;
+    usort($chart_p_src, function ($a, $b) {
+        $ma = max((float) $a['target'], (float) $a['realisasi']);
+        $mb = max((float) $b['target'], (float) $b['realisasi']);
+        return $mb <=> $ma;
+    });
+    $chart_p_src = array_slice($chart_p_src, 0, 12);
+    foreach ($chart_p_src as $pr) {
+        $nama = $pr['nama_penyuluh'];
+        if (mb_strlen($nama) > 22) {
+            $nama = mb_substr($nama, 0, 20) . '…';
+        }
+        $chart_p_labels[] = $nama;
+        $chart_p_target[] = round(((float) $pr['target']) / 1e6, 2);
+        $chart_p_real[]   = round(((float) $pr['realisasi']) / 1e6, 2);
+    }
+}
+
 // ─── Konstanta threshold capaian ─────────────────────────────────────────────
 // Ubah nilai di sini untuk menyesuaikan aturan warna di seluruh halaman.
 const PCT_HIJAU  = 90;   // ≥ nilai ini → hijau (tercapai)
@@ -760,29 +839,92 @@ if (($_GET['export'] ?? '') === 'excel') {
 require_once 'header.php';
 ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+<?php if ($mode === 'penyuluh'): ?>
+<style>
+  .cvtp-hero {
+    background: linear-gradient(135deg, #1a365d 0%, #2b6cb0 55%, #3182ce 100%);
+    border-radius: 14px;
+    padding: 22px 24px;
+    color: #fff;
+    margin-bottom: 1.25rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .cvtp-hero::after {
+    content: '';
+    position: absolute;
+    right: -20px; top: -30px;
+    width: 160px; height: 160px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.08);
+  }
+  .cvtp-hero::before {
+    content: '';
+    position: absolute;
+    right: 60px; bottom: -40px;
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.06);
+  }
+  .cvtp-hero-kicker {
+    font-size: 11px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; opacity: .85; margin-bottom: 6px;
+  }
+  .cvtp-hero h5 { color: #fff; font-weight: 700; margin: 0 0 6px; position: relative; z-index: 1; }
+  .cvtp-hero p { color: rgba(255,255,255,.88); font-size: 13px; margin: 0; max-width: 560px; position: relative; z-index: 1; }
+  .cvtp-hero .cvtp-actions { position: relative; z-index: 1; }
+  .cvtp-stat .stat-card { border-top: 3px solid #2b6cb0; }
+  .cvtp-avatar {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: #ebf8ff; color: #2b6cb0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 12px; flex-shrink: 0;
+  }
+  .cvtp-rank {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; background: #edf2f7; color: #4a5568;
+  }
+  .cvtp-rank.top { background: #2b6cb0; color: #fff; }
+</style>
+<div class="cvtp-hero d-flex flex-wrap justify-content-between align-items-start gap-3">
   <div>
-    <h5 class="mb-1 fw-700" style="color:#1a202c">
-      <?= $mode === 'penyuluh' ? 'Capaian vs Target Penyuluh' : 'Capaian vs Target Kabupaten' ?>
-    </h5>
-    <p class="text-muted mb-0" style="font-size:13px">
-      <?php if ($mode === 'penyuluh'): ?>
-        Membandingkan realisasi dengan target yang diinput per penyuluh, lalu diagregasi per kabupaten.
-      <?php else: ?>
-        Membandingkan realisasi dengan target resmi per kabupaten per komoditas.
-      <?php endif; ?>
-    </p>
+    <div class="cvtp-hero-kicker"><i class="bi bi-people-fill me-1"></i>Laporan per penyuluh</div>
+    <h5>Capaian vs Target Penyuluh</h5>
+    <p>Bandingkan realisasi NTE tiap penyuluh dengan target yang diinput. Ringkasan kabupaten di bawah hanya agregat dari target penyuluh.</p>
   </div>
-  <div class="d-flex align-items-center gap-2">
-    <span class="badge <?= $mode === 'penyuluh' ? 'bg-primary' : 'bg-success' ?>" style="font-size:11px">
-      <i class="bi <?= $mode === 'penyuluh' ? 'bi-people-fill' : 'bi-geo-alt-fill' ?> me-1"></i>
-      Sumber target: <?= $mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten' ?>
+  <div class="cvtp-actions d-flex align-items-center gap-2 flex-wrap">
+    <span class="badge bg-white text-primary" style="font-size:11px;color:#2b6cb0!important">
+      <i class="bi bi-bullseye me-1"></i>Sumber: Target Penyuluh · <?= (int) $tahun_filter ?>
     </span>
-    <a href="<?= $mode === 'penyuluh' ? 'target.php' : 'target_kabupaten.php' ?>" class="btn btn-outline-success btn-sm">
-      <i class="bi bi-pencil-square me-1"></i>Kelola <?= $mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten' ?>
+    <a href="target.php" class="btn btn-sm btn-light">
+      <i class="bi bi-pencil-square me-1"></i>Kelola Target
+    </a>
+    <a href="laporan_realisasi_penyuluh.php?tahun=<?= $tahun_filter ?><?= $kab_filter ? '&kab_id=' . $kab_filter : '' ?>"
+       class="btn btn-sm btn-outline-light">
+      <i class="bi bi-person-lines-fill me-1"></i>Realisasi per Penyuluh
     </a>
   </div>
 </div>
+<?php else: ?>
+<div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+  <div>
+    <h5 class="mb-1 fw-700" style="color:#1a202c">Capaian vs Target Kabupaten</h5>
+    <p class="text-muted mb-0" style="font-size:13px">
+      Membandingkan realisasi dengan target resmi per kabupaten per komoditas.
+    </p>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <span class="badge bg-success" style="font-size:11px">
+      <i class="bi bi-geo-alt-fill me-1"></i>
+      Sumber target: Target Kabupaten
+    </span>
+    <a href="target_kabupaten.php" class="btn btn-outline-success btn-sm">
+      <i class="bi bi-pencil-square me-1"></i>Kelola Target Kabupaten
+    </a>
+  </div>
+</div>
+<?php endif; ?>
 
 <!-- Filter bar -->
 <div class="card mb-4">
@@ -861,9 +1003,10 @@ require_once 'header.php';
       </a>
     </div>
     <?php else: ?>
-    <div class="mt-2 d-flex align-items-center gap-2" style="font-size:12px;color:#718096">
+    <div class="mt-2 d-flex align-items-center gap-2 flex-wrap" style="font-size:12px;color:#718096">
       <i class="bi bi-info-circle text-primary"></i>
-      Menampilkan target yang diinput per penyuluh (agregat per kabupaten).
+      Fokus halaman ini: <strong style="color:#2b6cb0">capaian tiap penyuluh</strong> dibanding targetnya.
+      Matriks kabupaten di bawah hanya agregat.
       <a href="target.php" class="ms-1" style="font-size:12px">
         <i class="bi bi-pencil-square me-1"></i>Kelola target penyuluh
       </a>
@@ -873,7 +1016,7 @@ require_once 'header.php';
 </div>
 
 <!-- Summary Cards -->
-<div class="row g-3 mb-4" style="align-items:stretch">
+<div class="row g-3 mb-4 <?= $mode === 'penyuluh' ? 'cvtp-stat' : '' ?>" style="align-items:stretch">
   <div class="col-6 col-md-3 d-flex">
     <div class="stat-card w-100">
       <div class="d-flex align-items-center justify-content-between">
@@ -881,7 +1024,9 @@ require_once 'header.php';
           <div class="stat-label">Total Target <?= $mode === 'penyuluh' ? 'Penyuluh' : 'Kabupaten' ?></div>
           <div class="stat-value" style="font-size:1.1rem"><?= $total_target > 0 ? fmt_rp($total_target, true) : 'Rp 0' ?></div>
         </div>
-        <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-bullseye text-success"></i></div>
+        <div class="stat-icon" style="background:<?= $mode === 'penyuluh' ? '#ebf8ff' : '#e8f5f1' ?>">
+          <i class="bi bi-bullseye <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?>"></i>
+        </div>
       </div>
     </div>
   </div>
@@ -892,7 +1037,9 @@ require_once 'header.php';
           <div class="stat-label">Total Capaian NTE</div>
           <div class="stat-value" style="font-size:1.1rem"><?= $total_realisasi > 0 ? fmt_rp($total_realisasi, true) : 'Rp 0' ?></div>
         </div>
-        <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-graph-up-arrow text-success"></i></div>
+        <div class="stat-icon" style="background:<?= $mode === 'penyuluh' ? '#ebf8ff' : '#e8f5f1' ?>">
+          <i class="bi bi-graph-up-arrow <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?>"></i>
+        </div>
       </div>
     </div>
   </div>
@@ -919,10 +1066,18 @@ require_once 'header.php';
     <div class="stat-card w-100">
       <div class="d-flex align-items-center justify-content-between">
         <div>
+          <?php if ($mode === 'penyuluh'): ?>
+          <div class="stat-label">Penyuluh Aktif</div>
+          <div class="stat-value"><?= $penyuluh_punya_realisasi ?> <span style="font-size:14px;color:#718096;font-weight:500">/ <?= $total_penyuluh_tampil ?></span></div>
+          <div style="font-size:11px;color:#718096;margin-top:2px"><?= $penyuluh_punya_target ?> punya target</div>
+          <?php else: ?>
           <div class="stat-label">Kabupaten Punya Target</div>
           <div class="stat-value"><?= $total_kab_punya_target ?></div>
+          <?php endif; ?>
         </div>
-        <div class="stat-icon" style="background:#e8f5f1"><i class="bi bi-geo-alt-fill text-success"></i></div>
+        <div class="stat-icon" style="background:<?= $mode === 'penyuluh' ? '#ebf8ff' : '#e8f5f1' ?>">
+          <i class="bi <?= $mode === 'penyuluh' ? 'bi-people-fill text-primary' : 'bi-geo-alt-fill text-success' ?>"></i>
+        </div>
       </div>
     </div>
   </div>
@@ -942,20 +1097,29 @@ require_once 'header.php';
   <div class="col-12 col-lg-6">
     <div class="card h-100">
       <div class="card-header py-3 d-flex align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
+        <?php if ($mode === 'penyuluh'): ?>
+        <i class="bi bi-people text-primary me-1"></i>
+        <strong style="font-size:14px">Capaian vs Target per Penyuluh</strong>
+        <span class="badge ms-1" style="font-size:10px;background:#ebf8ff;color:#2b6cb0">Top <?= count($chart_p_labels) ?></span>
+        <?php else: ?>
         <i class="bi bi-bar-chart-grouped text-success me-1"></i>
         <strong style="font-size:14px">Capaian vs Target per Kabupaten</strong>
+        <?php endif; ?>
       </div>
       <div class="card-body">
         <div id="chartKabWrap">
           <canvas id="chartKab"></canvas>
         </div>
+        <?php if ($mode === 'penyuluh' && empty($chart_p_labels)): ?>
+        <p class="text-muted text-center mb-0 py-4" style="font-size:13px">Belum ada data penyuluh untuk filter ini.</p>
+        <?php endif; ?>
       </div>
     </div>
   </div>
   <div class="col-12 col-lg-6">
     <div class="card h-100">
       <div class="card-header py-3 d-flex align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
-        <i class="bi bi-bar-chart text-success me-1"></i>
+        <i class="bi bi-bar-chart <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?> me-1"></i>
         <strong style="font-size:14px">Capaian vs Target per Komoditas</strong>
         <?php if ($chart_kom_has_more): ?>
         <button id="btnKomAll" type="button"
@@ -975,14 +1139,98 @@ require_once 'header.php';
   </div>
 </div>
 
+<?php if ($mode === 'penyuluh'): ?>
+<!-- ─── Tabel utama: per Penyuluh ───────────────────────────────────────── -->
+<div class="card mb-4">
+  <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
+    <i class="bi bi-person-lines-fill text-primary me-1"></i>
+    <strong style="font-size:14px">Rincian Capaian vs Target per Penyuluh</strong>
+    <span class="badge" style="font-size:10px;background:#ebf8ff;color:#2b6cb0">Penyuluh aktif</span>
+    <div class="ms-auto d-flex align-items-center gap-3 flex-wrap" style="font-size:11px;color:#718096">
+      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#1e6f5c;margin-right:4px"></span>≥ <?= PCT_HIJAU ?>%</span>
+      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#ffc107;margin-right:4px"></span><?= PCT_KUNING ?>–<?= PCT_HIJAU - 1 ?>%</span>
+      <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#dc3545;margin-right:4px"></span>&lt; <?= PCT_KUNING ?>%</span>
+    </div>
+  </div>
+  <div class="card-body p-0">
+    <?php if (empty($penyuluh_rows)): ?>
+    <p class="text-muted text-center py-5 mb-0" style="font-size:13px">Belum ada penyuluh dengan target atau realisasi pada filter ini.</p>
+    <?php else: ?>
+    <div style="overflow:auto;max-height:560px">
+      <table class="table table-hover mb-0" style="font-size:13px">
+        <thead style="position:sticky;top:0;z-index:2;background:#f8fafc">
+          <tr>
+            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0;width:48px">#</th>
+            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Penyuluh</th>
+            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Kabupaten</th>
+            <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Target</th>
+            <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Capaian</th>
+            <th class="text-end" style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0">Selisih</th>
+            <th style="font-size:11px;font-weight:700;color:#718096;text-transform:uppercase;padding:10px 12px;border-bottom:2px solid #e2e8f0;min-width:150px">Progres</th>
+          </tr>
+        </thead>
+        <tbody>
+          <?php foreach ($penyuluh_rows as $i => $pr):
+            $tgt  = (float) $pr['target'];
+            $real = (float) $pr['realisasi'];
+            $sls  = $real - $tgt;
+            $pct  = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
+            $inisial = mb_strtoupper(mb_substr(trim($pr['nama_penyuluh']), 0, 1));
+          ?>
+          <tr>
+            <td style="padding:10px 12px">
+              <span class="cvtp-rank <?= $i < 3 ? 'top' : '' ?>"><?= $i + 1 ?></span>
+            </td>
+            <td style="padding:10px 12px">
+              <div class="d-flex align-items-center gap-2">
+                <span class="cvtp-avatar"><?= h($inisial) ?></span>
+                <div class="min-w-0">
+                  <div style="font-weight:600;color:#2d3748;line-height:1.3"><?= h($pr['nama_penyuluh']) ?></div>
+                  <div style="font-size:11px;color:#a0aec0"><?= (int) $pr['trx'] ?> transaksi</div>
+                </div>
+              </div>
+            </td>
+            <td style="padding:10px 12px;color:#4a5568"><?= h(mb_convert_case($pr['nama_kabupaten'], MB_CASE_TITLE, 'UTF-8')) ?></td>
+            <td class="text-end" style="padding:10px 12px;white-space:nowrap;color:#4a5568;font-weight:500"><?= fmt_rp($tgt) ?></td>
+            <td class="text-end" style="padding:10px 12px;white-space:nowrap;font-weight:600;color:<?= $real > 0 ? '#2b6cb0' : '#a0aec0' ?>"><?= fmt_rp($real) ?></td>
+            <td class="text-end" style="padding:10px 12px;white-space:nowrap"><?= fmt_selisih($sls, $tgt > 0 || $real > 0) ?></td>
+            <td style="padding:10px 12px">
+              <div class="d-flex align-items-center gap-2">
+                <div class="flex-grow-1">
+                  <div class="progress" style="height:8px;border-radius:4px;background:#f0f4f8">
+                    <div class="progress-bar" style="width:<?= min(100, $pct) ?>%;background:<?= pct_bar_color($pct) ?>;border-radius:4px"></div>
+                  </div>
+                </div>
+                <span style="font-size:12px;font-weight:700;color:<?= pct_bar_color($pct) ?>;min-width:42px;text-align:right">
+                  <?= $tgt == 0 && $real == 0 ? '–' : ($tgt == 0 ? '–' : number_format(min($pct, 999), 1, ',', '.') . '%') ?>
+                </span>
+              </div>
+            </td>
+          </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <?php endif; ?>
+  </div>
+</div>
+<?php endif; ?>
+
 <!-- ─── Tabel Matrix: Komoditas × Kabupaten ─────────────────────────────── -->
 <div class="card mb-4" x-data="{ hideEmpty: true }">
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-2" style="background:#fff;border-bottom:1px solid #f0f0f0">
-    <i class="bi bi-table text-success me-1"></i>
-    <strong style="font-size:14px">Rincian Capaian vs Target per Komoditas per Kabupaten</strong>
+    <i class="bi bi-table <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?> me-1"></i>
+    <strong style="font-size:14px">
+      <?= $mode === 'penyuluh'
+        ? 'Agregat per Komoditas per Kabupaten'
+        : 'Rincian Capaian vs Target per Komoditas per Kabupaten' ?>
+    </strong>
     <span class="ms-2 badge <?= $mode === 'kabupaten' ? 'bg-success' : 'bg-primary' ?>" style="font-size:10px">
-      <?= $mode === 'kabupaten' ? 'Target Kabupaten' : 'Target Penyuluh' ?>
+      <?= $mode === 'kabupaten' ? 'Target Kabupaten' : 'Dari Target Penyuluh' ?>
     </span>
+    <?php if ($mode === 'penyuluh'): ?>
+    <span style="font-size:11px;color:#718096" class="d-none d-md-inline">Ringkasan wilayah — detail utama ada di tabel penyuluh di atas</span>
+    <?php endif; ?>
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap">
       <!-- Toggle sembunyikan komoditas tanpa data -->
       <label class="d-flex align-items-center gap-2 mb-0" style="cursor:pointer;font-size:12px;color:#4a5568;user-select:none"
@@ -1157,7 +1405,10 @@ require_once 'header.php';
 <!-- ─── Tabel Ringkasan per Kabupaten ───────────────────────────────────── -->
 <div class="card mb-4">
   <div class="card-header py-3 d-flex flex-wrap align-items-center gap-3" style="background:#fff;border-bottom:1px solid #f0f0f0">
-    <strong style="font-size:14px"><i class="bi bi-geo-alt-fill text-success me-2"></i>Ringkasan Capaian per Kabupaten</strong>
+    <strong style="font-size:14px">
+      <i class="bi bi-geo-alt-fill <?= $mode === 'penyuluh' ? 'text-primary' : 'text-success' ?> me-2"></i>
+      <?= $mode === 'penyuluh' ? 'Ringkasan Wilayah (agregat target penyuluh)' : 'Ringkasan Capaian per Kabupaten' ?>
+    </strong>
     <!-- Legenda threshold (satu tempat — ubah nilai PCT_HIJAU / PCT_KUNING di atas untuk ubah warna) -->
     <div class="ms-auto d-flex align-items-center gap-3 flex-wrap" style="font-size:11px;color:#718096">
       <span><span style="display:inline-block;width:10px;height:5px;border-radius:2px;background:#1e6f5c;margin-right:4px"></span>≥ <?= PCT_HIJAU ?>% — Tercapai</span>
@@ -1268,9 +1519,16 @@ $extraJS = '
     return v < 0 ? "-" + str : str;
   }
 
-  const kabelLabels  = ' . json_encode($chart_kab_labels) . ';
-  const kabelTarget  = ' . json_encode($chart_kab_target) . ';
-  const kabelReal    = ' . json_encode($chart_kab_real) . ';
+  const isPenyuluh = ' . ($mode === 'penyuluh' ? 'true' : 'false') . ';
+  const kabelLabels  = isPenyuluh
+    ? ' . json_encode($chart_p_labels) . '
+    : ' . json_encode($chart_kab_labels) . ';
+  const kabelTarget  = isPenyuluh
+    ? ' . json_encode($chart_p_target) . '
+    : ' . json_encode($chart_kab_target) . ';
+  const kabelReal    = isPenyuluh
+    ? ' . json_encode($chart_p_real) . '
+    : ' . json_encode($chart_kab_real) . ';
 
   // Data chart komoditas: top-10 (default) dan semua
   const komTop = {
@@ -1285,9 +1543,9 @@ $extraJS = '
   };
   const hasMore = ' . ($chart_kom_has_more ? 'true' : 'false') . ';
 
-  const primary  = "#1e6f5c";
-  const accent   = "#29a882";
-  const faint    = "rgba(30,111,92,0.18)";
+  const primary  = isPenyuluh ? "#2b6cb0" : "#1e6f5c";
+  const accent   = isPenyuluh ? "#63b3ed" : "#29a882";
+  const faint    = isPenyuluh ? "rgba(43,108,176,0.18)" : "rgba(30,111,92,0.18)";
 
   const tooltipFn = function(context) {
     const v = (context.parsed.x ?? context.parsed.y) * 1e6;
@@ -1295,11 +1553,11 @@ $extraJS = '
   };
   const axisFn = function(v) { return fmtRp(v * 1e6); };
 
-  // ── Chart 1: Capaian vs Target per Kabupaten ────────────────────────────────
+  // ── Chart 1: per Penyuluh (mode penyuluh) atau per Kabupaten ────────────────
   const ctxKab  = document.getElementById("chartKab");
   const wrapKab = document.getElementById("chartKabWrap");
   if (ctxKab && wrapKab && kabelLabels.length) {
-    var kabH = Math.max(220, kabelLabels.length * 52);
+    var kabH = Math.max(220, kabelLabels.length * (isPenyuluh ? 40 : 52));
     wrapKab.style.height   = kabH + "px";
     wrapKab.style.position = "relative";
     new Chart(ctxKab, {

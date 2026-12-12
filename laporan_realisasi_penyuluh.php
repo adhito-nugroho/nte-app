@@ -132,6 +132,36 @@ $penyuluh_aktif_data = count(array_filter($penyuluh_rows, fn($row) => (float) $r
 $total_penyuluh = count($penyuluh_rows);
 $pct_target = $total_target > 0 ? ($grand_total / $total_target * 100) : null;
 
+// Konteks target agar angka di halaman ini tidak disalahartikan sebagai
+// total dashboard. Dashboard selalu menghitung SEMUA kabupaten dan semua
+// penyuluh; halaman ini mengikuti filter kabupaten dan hanya penyuluh aktif.
+$kab_nama_filter = '';
+if ($kab_filter) {
+    $rk = $db->query("SELECT nama_kabupaten FROM kabupaten WHERE id=$kab_filter");
+    if ($rk && $row_kab = $rk->fetch_assoc()) {
+        $kab_nama_filter = $row_kab['nama_kabupaten'];
+    }
+}
+
+$target_all_tahun = (float) $db->query("
+    SELECT COALESCE(SUM(target_nte), 0) AS total
+    FROM target_nte
+    WHERE tahun = $tahun_filter
+")->fetch_assoc()['total'];
+
+// Target untuk cakupan filter (semua status penyuluh), dipakai untuk
+// menghitung target milik penyuluh nonaktif yang tidak masuk tabel.
+$target_scope_all = $target_all_tahun;
+if ($kab_filter) {
+    $target_scope_all = (float) $db->query("
+        SELECT COALESCE(SUM(tn.target_nte), 0) AS total
+        FROM target_nte tn
+        JOIN penyuluh p ON p.id = tn.penyuluh_id
+        WHERE tn.tahun = $tahun_filter AND p.kabupaten_id = $kab_filter
+    ")->fetch_assoc()['total'];
+}
+$target_nonaktif = max(0, $target_scope_all - (float) $total_target);
+
 $bulan_totals = array_fill(1, 12, 0);
 if ($bulan_data) {
     while ($r = $bulan_data->fetch_assoc()) {
@@ -215,8 +245,16 @@ require_once 'header.php';
   <div class="col-sm-6 col-xl-3">
     <div class="stat-card">
       <div class="stat-value stat-value-money"><?=rupiah($total_target)?></div>
-      <div class="stat-label">Total Target Penyuluh</div>
-      <div class="stat-change text-muted"><?=$pct_target === null ? 'Belum ada target' : 'Capaian ' . persen_tanpa_pembulatan($pct_target, 2)?></div>
+      <div class="stat-label">Total Target Penyuluh<?= $kab_filter && $kab_nama_filter !== '' ? ' — ' . h($kab_nama_filter) : '' ?></div>
+      <div class="stat-change text-muted">
+        <?=$pct_target === null ? 'Belum ada target' : 'Capaian ' . persen_tanpa_pembulatan($pct_target, 2)?>
+        <?php if ($kab_filter && $target_all_tahun > 0): ?>
+          <br><span title="Total target penyuluh seluruh kabupaten, sama dengan angka di Dashboard">Seluruh kabupaten: <?=rupiah($target_all_tahun)?></span>
+        <?php endif; ?>
+        <?php if ($target_nonaktif > 0.5): ?>
+          <br><span title="Target milik penyuluh nonaktif. Dashboard menghitungnya, tabel ini tidak.">Belum termasuk penyuluh nonaktif: <?=rupiah($target_nonaktif)?></span>
+        <?php endif; ?>
+      </div>
     </div>
   </div>
   <div class="col-sm-6 col-xl-3">

@@ -542,7 +542,6 @@ if (($_GET['export'] ?? '') === 'excel') {
 
     $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
     $sheet = $spreadsheet->getActiveSheet();
-    $sheet->setTitle($mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten');
 
     // ── Styles helper ──────────────────────────────────────────────────────────
     $styleHeader = [
@@ -578,24 +577,8 @@ if (($_GET['export'] ?? '') === 'excel') {
     ];
     $fmtRupiah = '#,##0';
 
-    // ── Sheet 1: Matrix Komoditas × Kabupaten ──────────────────────────────────
-    $row = 1;
-
-    // Judul laporan
+    // Judul & filter (dipakai semua mode)
     $judul = 'Laporan Capaian vs Target NTE — ' . ($mode === 'penyuluh' ? 'Target Penyuluh' : 'Target Kabupaten') . ' — Tahun ' . $tahun_filter;
-    $sheet->setCellValue('A' . $row, $judul);
-    $sheet->getStyle('A' . $row)->applyFromArray([
-        'font'      => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF1E6F5C']],
-        'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
-    ]);
-
-    // Hitung total kolom: 1 (Komoditas) + N_kab*3 + 3 (total)
-    $nKab    = count($kab_active);
-    $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(1 + $nKab * 3 + 3);
-    $sheet->mergeCells('A' . $row . ':' . $lastCol . $row);
-    $row++;
-
-    // Sub-judul filter
     $filterInfo = 'Periode: Tahun ' . $tahun_filter;
     if ($kab_filter) {
         $knm = '';
@@ -608,283 +591,571 @@ if (($_GET['export'] ?? '') === 'excel') {
         $filterInfo .= ' | Kategori: ' . $ktnm;
     }
     $filterInfo .= ' | Dicetak: ' . date('d/m/Y H:i');
-    $sheet->setCellValue('A' . $row, $filterInfo);
-    $sheet->getStyle('A' . $row)->applyFromArray([
-        'font'      => ['size' => 10, 'color' => ['argb' => 'FF718096'], 'italic' => true],
-        'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
-    ]);
-    $sheet->mergeCells('A' . $row . ':' . $lastCol . $row);
-    $row++;
-    $row++; // baris kosong sebelum tabel
 
-    // ── Header baris 1 (Komoditas | Kab1 | Kab2 | ... | Total) ───────────────
-    $headerRow1 = $row;
-    $sheet->setCellValue('A' . $row, 'Komoditas');
-    $sheet->mergeCells('A' . $row . ':A' . ($row + 1));
-    $colIdx = 2;
-    foreach ($kab_active as $kab) {
-        $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
-        $colLetterEnd = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
-        $sheet->setCellValue($colLetter . $row, $kab['nama_kabupaten']);
-        $sheet->mergeCells($colLetter . $row . ':' . $colLetterEnd . $row);
-        $sheet->getStyle($colLetter . $row)->applyFromArray($styleHeader);
-        $colIdx += 3;
-    }
-    // Kolom Total
-    $colLetterTotal = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
-    $colLetterTotalEnd = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
-    $sheet->setCellValue($colLetterTotal . $row, 'TOTAL');
-    $sheet->mergeCells($colLetterTotal . $row . ':' . $colLetterTotalEnd . $row);
-    $sheet->getStyle($colLetterTotal . $row)->applyFromArray($styleHeader);
-    $sheet->getStyle('A' . $row)->applyFromArray($styleHeader);
-    $row++;
+    $styleHeaderBlue = $styleHeader;
+    $styleHeaderBlue['fill']['startColor']['argb'] = 'FF2B6CB0';
+    $styleHeaderBlue['borders']['allBorders']['color']['argb'] = 'FF1A4F8A';
+    $styleTotalBlue = $styleTotalRow;
+    $styleTotalBlue['fill']['startColor']['argb'] = 'FF1A4F8A';
+    $styleTotalBlue['borders']['allBorders']['color']['argb'] = 'FF2B6CB0';
 
-    // ── Header baris 2 (Target | Capaian | % per kabupaten) ──────────────────
-    $headerRow2 = $row;
-    $colIdx = 2;
-    foreach ($kab_active as $kab) {
+    if ($mode === 'penyuluh') {
+        // ── Mode penyuluh: Detail per penyuluh × komoditas ────────────────────
+        $sheet->setTitle('Detail per Komoditas');
+        $hdrStyle = $styleHeaderBlue;
+        $totStyle = $styleTotalBlue;
+
+        $sheet->setCellValue('A1', $judul);
+        $sheet->getStyle('A1')->applyFromArray([
+            'font'      => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF2B6CB0']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
+        ]);
+        $sheet->mergeCells('A1:I1');
+        $sheet->setCellValue('A2', $filterInfo);
+        $sheet->getStyle('A2')->applyFromArray([
+            'font' => ['size' => 10, 'color' => ['argb' => 'FF718096'], 'italic' => true],
+        ]);
+        $sheet->mergeCells('A2:I2');
+
+        $headersP = ['No', 'Penyuluh', 'Kabupaten', 'Komoditas', 'Target (Rp)', 'Capaian (Rp)', 'Selisih (Rp)', 'Capaian (%)', 'Status'];
+        foreach ($headersP as $ci => $hdr) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci + 1);
+            $sheet->setCellValue($col . '4', $hdr);
+            $sheet->getStyle($col . '4')->applyFromArray($hdrStyle);
+        }
+        $sheet->freezePane('A5');
+        $sheet->getRowDimension(4)->setRowHeight(26);
+
+        $row = 5;
+        $noP = 0;
+        $gt_tgt_all = 0;
+        $gt_real_all = 0;
+        foreach ($penyuluh_rows as $pr) {
+            $noP++;
+            $pid = (int) $pr['id'];
+            $komItems = $penyuluh_komoditas[$pid] ?? [];
+            $kabNama = mb_convert_case($pr['nama_kabupaten'], MB_CASE_TITLE, 'UTF-8');
+
+            if (empty($komItems)) {
+                $fillZ = ($noP % 2 === 0) ? 'FFFAFBFC' : 'FFFFFFFF';
+                $sheet->setCellValue('A' . $row, $noP);
+                $sheet->setCellValue('B' . $row, $pr['nama_penyuluh']);
+                $sheet->setCellValue('C' . $row, $kabNama);
+                $sheet->setCellValue('D' . $row, '(tidak ada detail komoditas)');
+                $sheet->setCellValue('E' . $row, (float) $pr['target'] > 0 ? (float) $pr['target'] : '');
+                $sheet->setCellValue('F' . $row, (float) $pr['realisasi'] > 0 ? (float) $pr['realisasi'] : '');
+                $sheet->setCellValue('G' . $row, '');
+                $sheet->setCellValue('H' . $row, '');
+                $sheet->setCellValue('I' . $row, '');
+                foreach (['E', 'F'] as $c) {
+                    $sheet->getStyle($c . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+                }
+                $sheet->getStyle('A' . $row . ':I' . $row)->getFill()
+                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->getStartColor()->setARGB($fillZ);
+                $sheet->getStyle('A' . $row . ':I' . $row)->applyFromArray($styleBorderThin);
+                $row++;
+                $gt_tgt_all  += (float) $pr['target'];
+                $gt_real_all += (float) $pr['realisasi'];
+                continue;
+            }
+
+            $firstKom = true;
+            foreach ($komItems as $km) {
+                $kt = (float) $km['target'];
+                $kr = (float) $km['realisasi'];
+                $ks = $kr - $kt;
+                $kpct = $kt > 0 ? ($kr / $kt) * 100 : ($kr > 0 ? 999 : 0);
+                if ($kt <= 0) {
+                    $status = $kr > 0 ? 'Tanpa target' : '–';
+                    $statusColor = 'FF718096';
+                } elseif ($kr >= $kt) {
+                    $status = 'Sesuai target';
+                    $statusColor = 'FF1E6F5C';
+                } else {
+                    $status = 'Belum sesuai';
+                    $statusColor = 'FFB91C1C';
+                }
+
+                $fillZ = ($noP % 2 === 0) ? 'FFFAFBFC' : 'FFFFFFFF';
+                $sheet->setCellValue('A' . $row, $firstKom ? $noP : '');
+                $sheet->setCellValue('B' . $row, $firstKom ? $pr['nama_penyuluh'] : '');
+                $sheet->setCellValue('C' . $row, $firstKom ? $kabNama : '');
+                $sheet->setCellValue('D' . $row, $km['nama']);
+                $sheet->setCellValue('E' . $row, $kt > 0 ? $kt : '');
+                $sheet->setCellValue('F' . $row, $kr > 0 ? $kr : '');
+                $sheet->setCellValue('G' . $row, ($kt > 0 || $kr > 0) ? $ks : '');
+                $sheet->setCellValue('H' . $row, $kt > 0 ? ($kpct >= 999 ? 999 : round($kpct, 1)) : '');
+                $sheet->setCellValue('I' . $row, $status);
+
+                foreach (['E', 'F', 'G'] as $c) {
+                    $sheet->getStyle($c . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+                    $sheet->getStyle($c . $row)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                }
+                if ($kt > 0) {
+                    $sheet->getStyle('H' . $row)->getNumberFormat()->setFormatCode('0.0"%"');
+                }
+                $sheet->getStyle('H' . $row)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('I' . $row)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle('I' . $row)->getFont()->getColor()->setARGB($statusColor);
+                $sheet->getStyle('I' . $row)->getFont()->setBold(true);
+                if ($firstKom) {
+                    $sheet->getStyle('B' . $row)->getFont()->setBold(true);
+                }
+                $sheet->getStyle('A' . $row . ':I' . $row)->getFill()
+                    ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                    ->getStartColor()->setARGB($fillZ);
+                $sheet->getStyle('A' . $row . ':I' . $row)->applyFromArray($styleBorderThin);
+
+                $row++;
+                $firstKom = false;
+            }
+
+            // Subtotal per penyuluh
+            $pt = (float) $pr['target'];
+            $prl = (float) $pr['realisasi'];
+            $ps = $prl - $pt;
+            $ppct = $pt > 0 ? ($prl / $pt) * 100 : ($prl > 0 ? 999 : 0);
+            $sheet->setCellValue('A' . $row, '');
+            $sheet->setCellValue('B' . $row, '');
+            $sheet->setCellValue('C' . $row, '');
+            $sheet->setCellValue('D' . $row, 'Subtotal ' . $pr['nama_penyuluh']);
+            $sheet->setCellValue('E' . $row, $pt > 0 ? $pt : '');
+            $sheet->setCellValue('F' . $row, $prl > 0 ? $prl : '');
+            $sheet->setCellValue('G' . $row, ($pt > 0 || $prl > 0) ? $ps : '');
+            $sheet->setCellValue('H' . $row, $pt > 0 ? ($ppct >= 999 ? 999 : round($ppct, 1)) : '');
+            $sheet->setCellValue('I' . $row, '');
+            foreach (['E', 'F', 'G'] as $c) {
+                $sheet->getStyle($c . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+            }
+            if ($pt > 0) {
+                $sheet->getStyle('H' . $row)->getNumberFormat()->setFormatCode('0.0"%"');
+            }
+            $sheet->getStyle('A' . $row . ':I' . $row)->applyFromArray([
+                'font' => ['bold' => true, 'size' => 10, 'color' => ['argb' => 'FF2B6CB0']],
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                           'startColor' => ['argb' => 'FFEBF8FF']],
+                'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                                               'color' => ['argb' => 'FFBEE3F8']]],
+            ]);
+            $row++;
+
+            $gt_tgt_all  += $pt;
+            $gt_real_all += $prl;
+        }
+
+        $final_pct = $gt_tgt_all > 0 ? ($gt_real_all / $gt_tgt_all) * 100 : 0;
+        $sheet->setCellValue('A' . $row, '');
+        $sheet->setCellValue('B' . $row, '');
+        $sheet->setCellValue('C' . $row, '');
+        $sheet->setCellValue('D' . $row, 'GRAND TOTAL');
+        $sheet->setCellValue('E' . $row, $gt_tgt_all);
+        $sheet->setCellValue('F' . $row, $gt_real_all);
+        $sheet->setCellValue('G' . $row, $gt_real_all - $gt_tgt_all);
+        $sheet->setCellValue('H' . $row, round($final_pct, 1));
+        $sheet->setCellValue('I' . $row, '');
+        foreach (['E', 'F', 'G'] as $c) {
+            $sheet->getStyle($c . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+        }
+        $sheet->getStyle('H' . $row)->getNumberFormat()->setFormatCode('0.0"%"');
+        $sheet->getStyle('A' . $row . ':I' . $row)->applyFromArray($totStyle);
+
+        $sheet->getColumnDimension('A')->setWidth(5);
+        $sheet->getColumnDimension('B')->setWidth(32);
+        $sheet->getColumnDimension('C')->setWidth(16);
+        $sheet->getColumnDimension('D')->setWidth(28);
+        foreach (['E', 'F', 'G'] as $c) $sheet->getColumnDimension($c)->setWidth(16);
+        $sheet->getColumnDimension('H')->setWidth(12);
+        $sheet->getColumnDimension('I')->setWidth(14);
+
+        // Sheet 2: Ringkasan per penyuluh
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Ringkasan per Penyuluh');
+        $sheet2->setCellValue('A1', $judul);
+        $sheet2->getStyle('A1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF2B6CB0']],
+        ]);
+        $sheet2->mergeCells('A1:J1');
+        $sheet2->setCellValue('A2', $filterInfo);
+        $sheet2->getStyle('A2')->applyFromArray([
+            'font' => ['size' => 10, 'color' => ['argb' => 'FF718096'], 'italic' => true],
+        ]);
+        $sheet2->mergeCells('A2:J2');
+
+        $headers2 = ['No', 'Penyuluh', 'Kabupaten', 'Target (Rp)', 'Capaian (Rp)', 'Selisih (Rp)', 'Capaian (%)', 'Sesuai', 'Belum', 'Status'];
+        foreach ($headers2 as $ci => $hdr) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci + 1);
+            $sheet2->setCellValue($col . '4', $hdr);
+            $sheet2->getStyle($col . '4')->applyFromArray($hdrStyle);
+        }
+        $sheet2->getRowDimension(4)->setRowHeight(26);
+        $sheet2->freezePane('A5');
+
+        $r2 = 5; $no2 = 1;
+        foreach ($penyuluh_rows as $pr) {
+            $pid = (int) $pr['id'];
+            $tgt = (float) $pr['target'];
+            $real = (float) $pr['realisasi'];
+            $sls = $real - $tgt;
+            $pct2 = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
+            $nSesuai = 0; $nBelum = 0;
+            foreach ($penyuluh_komoditas[$pid] ?? [] as $km) {
+                $kt = (float) $km['target'];
+                $kr = (float) $km['realisasi'];
+                if ($kt <= 0) continue;
+                if ($kr >= $kt) $nSesuai++; else $nBelum++;
+            }
+            if ($tgt <= 0 && $real > 0) {
+                $status = 'Tanpa target';
+                $statusColor = 'FF718096';
+            } elseif ($tgt > 0 && $real >= $tgt) {
+                $status = 'Sesuai target';
+                $statusColor = 'FF1E6F5C';
+            } elseif ($tgt > 0) {
+                $status = 'Belum sesuai';
+                $statusColor = 'FFB91C1C';
+            } else {
+                $status = '–';
+                $statusColor = 'FF718096';
+            }
+
+            $fillZ = ($no2 % 2 === 0) ? 'FFFAFBFC' : 'FFFFFFFF';
+            $sheet2->setCellValue('A' . $r2, $no2);
+            $sheet2->setCellValue('B' . $r2, $pr['nama_penyuluh']);
+            $sheet2->setCellValue('C' . $r2, mb_convert_case($pr['nama_kabupaten'], MB_CASE_TITLE, 'UTF-8'));
+            $sheet2->setCellValue('D' . $r2, $tgt > 0 ? $tgt : '');
+            $sheet2->setCellValue('E' . $r2, $real > 0 ? $real : '');
+            $sheet2->setCellValue('F' . $r2, ($tgt > 0 || $real > 0) ? $sls : '');
+            $sheet2->setCellValue('G' . $r2, $tgt > 0 ? ($pct2 >= 999 ? 999 : round($pct2, 1)) : '');
+            $sheet2->setCellValue('H' . $r2, $nSesuai);
+            $sheet2->setCellValue('I' . $r2, $nBelum);
+            $sheet2->setCellValue('J' . $r2, $status);
+
+            foreach (['D', 'E', 'F'] as $c) {
+                $sheet2->getStyle($c . $r2)->getNumberFormat()->setFormatCode($fmtRupiah);
+                $sheet2->getStyle($c . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+            }
+            if ($tgt > 0) {
+                $sheet2->getStyle('G' . $r2)->getNumberFormat()->setFormatCode('0.0"%"');
+            }
+            $sheet2->getStyle('G' . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet2->getStyle('H' . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet2->getStyle('I' . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet2->getStyle('J' . $r2)->getFont()->getColor()->setARGB($statusColor);
+            $sheet2->getStyle('J' . $r2)->getFont()->setBold(true);
+            $sheet2->getStyle('A' . $r2 . ':J' . $r2)->getFill()
+                ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                ->getStartColor()->setARGB($fillZ);
+            $sheet2->getStyle('A' . $r2 . ':J' . $r2)->applyFromArray($styleBorderThin);
+            $r2++; $no2++;
+        }
+
+        $sheet2->setCellValue('A' . $r2, '');
+        $sheet2->setCellValue('B' . $r2, 'GRAND TOTAL');
+        $sheet2->setCellValue('C' . $r2, '');
+        $sheet2->setCellValue('D' . $r2, $gt_tgt_all);
+        $sheet2->setCellValue('E' . $r2, $gt_real_all);
+        $sheet2->setCellValue('F' . $r2, $gt_real_all - $gt_tgt_all);
+        $sheet2->setCellValue('G' . $r2, round($final_pct, 1));
+        $sheet2->setCellValue('H' . $r2, '');
+        $sheet2->setCellValue('I' . $r2, '');
+        $sheet2->setCellValue('J' . $r2, '');
+        foreach (['D', 'E', 'F'] as $c) {
+            $sheet2->getStyle($c . $r2)->getNumberFormat()->setFormatCode($fmtRupiah);
+        }
+        $sheet2->getStyle('G' . $r2)->getNumberFormat()->setFormatCode('0.0"%"');
+        $sheet2->getStyle('A' . $r2 . ':J' . $r2)->applyFromArray($totStyle);
+
+        $sheet2->getColumnDimension('A')->setWidth(5);
+        $sheet2->getColumnDimension('B')->setWidth(32);
+        $sheet2->getColumnDimension('C')->setWidth(16);
+        foreach (['D', 'E', 'F'] as $c) $sheet2->getColumnDimension($c)->setWidth(16);
+        $sheet2->getColumnDimension('G')->setWidth(12);
+        $sheet2->getColumnDimension('H')->setWidth(10);
+        $sheet2->getColumnDimension('I')->setWidth(10);
+        $sheet2->getColumnDimension('J')->setWidth(14);
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $fname = 'Capaian-Target-Penyuluh-' . $tahun_filter;
+        if ($kab_filter) $fname .= '-Kab' . $kab_filter;
+        if ($kat_filter) $fname .= '-Kat' . $kat_filter;
+        $fname .= '.xlsx';
+
+    } else {
+        // ── Mode kabupaten: Matrix Komoditas × Kabupaten ──────────────────────
+        $sheet->setTitle('Target Kabupaten');
+
+        $row = 1;
+        $sheet->setCellValue('A' . $row, $judul);
+        $sheet->getStyle('A' . $row)->applyFromArray([
+            'font'      => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF1E6F5C']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
+        ]);
+
+        $nKab    = count($kab_active);
+        $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(1 + $nKab * 3 + 3);
+        $sheet->mergeCells('A' . $row . ':' . $lastCol . $row);
+        $row++;
+
+        $sheet->setCellValue('A' . $row, $filterInfo);
+        $sheet->getStyle('A' . $row)->applyFromArray([
+            'font'      => ['size' => 10, 'color' => ['argb' => 'FF718096'], 'italic' => true],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT],
+        ]);
+        $sheet->mergeCells('A' . $row . ':' . $lastCol . $row);
+        $row++;
+        $row++;
+
+        $headerRow1 = $row;
+        $sheet->setCellValue('A' . $row, 'Komoditas');
+        $sheet->mergeCells('A' . $row . ':A' . ($row + 1));
+        $colIdx = 2;
+        foreach ($kab_active as $kab) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
+            $colLetterEnd = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
+            $sheet->setCellValue($colLetter . $row, $kab['nama_kabupaten']);
+            $sheet->mergeCells($colLetter . $row . ':' . $colLetterEnd . $row);
+            $sheet->getStyle($colLetter . $row)->applyFromArray($styleHeader);
+            $colIdx += 3;
+        }
+        $colLetterTotal = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
+        $colLetterTotalEnd = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
+        $sheet->setCellValue($colLetterTotal . $row, 'TOTAL');
+        $sheet->mergeCells($colLetterTotal . $row . ':' . $colLetterTotalEnd . $row);
+        $sheet->getStyle($colLetterTotal . $row)->applyFromArray($styleHeader);
+        $sheet->getStyle('A' . $row)->applyFromArray($styleHeader);
+        $row++;
+
+        $headerRow2 = $row;
+        $colIdx = 2;
+        foreach ($kab_active as $kab) {
+            foreach (['Target (Rp)', 'Capaian (Rp)', 'Capaian (%)'] as $sub) {
+                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
+                $sheet->setCellValue($colLetter . $row, $sub);
+                $sheet->getStyle($colLetter . $row)->applyFromArray($styleSubHeader);
+                $colIdx++;
+            }
+        }
         foreach (['Target (Rp)', 'Capaian (Rp)', 'Capaian (%)'] as $sub) {
             $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
             $sheet->setCellValue($colLetter . $row, $sub);
             $sheet->getStyle($colLetter . $row)->applyFromArray($styleSubHeader);
             $colIdx++;
         }
-    }
-    foreach (['Target (Rp)', 'Capaian (Rp)', 'Capaian (%)'] as $sub) {
-        $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
-        $sheet->setCellValue($colLetter . $row, $sub);
-        $sheet->getStyle($colLetter . $row)->applyFromArray($styleSubHeader);
-        $colIdx++;
-    }
-    $sheet->getStyle('A' . $row)->applyFromArray($styleSubHeader);
-    $row++;
+        $sheet->getStyle('A' . $row)->applyFromArray($styleSubHeader);
+        $row++;
 
-    // ── Freeze header ─────────────────────────────────────────────────────────
-    $sheet->freezePane('B' . $row);
+        $sheet->freezePane('B' . $row);
 
-    // ── Baris data ────────────────────────────────────────────────────────────
-    $dataStartRow = $row;
-    $r = 0;
-    foreach ($produk_map as $pk => $pnama) {
-        $baris_real_total = 0;
-        $baris_tgt_total  = 0;
-        foreach ($kab_active as $kab) {
-            $kid = (int)$kab['id'];
-            $baris_real_total += $realisasi_matrix[$pk][$kid] ?? 0;
-            $baris_tgt_total  += $target_matrix[$pk][$kid]  ?? 0;
-        }
-        if ($baris_real_total == 0 && $baris_tgt_total == 0) continue;
+        $r = 0;
+        foreach ($produk_map as $pk => $pnama) {
+            $baris_real_total = 0;
+            $baris_tgt_total  = 0;
+            foreach ($kab_active as $kab) {
+                $kid = (int)$kab['id'];
+                $baris_real_total += $realisasi_matrix[$pk][$kid] ?? 0;
+                $baris_tgt_total  += $target_matrix[$pk][$kid]  ?? 0;
+            }
+            if ($baris_real_total == 0 && $baris_tgt_total == 0) continue;
 
-        // Nama produk
-        $sheet->setCellValue('A' . $row, $pnama);
-        $sheet->getStyle('A' . $row)->applyFromArray([
-            'font'      => ['bold' => true, 'size' => 10],
-            'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
-        ]);
-        $sheet->getStyle('A' . $row)->applyFromArray($styleBorderThin);
+            $sheet->setCellValue('A' . $row, $pnama);
+            $sheet->getStyle('A' . $row)->applyFromArray([
+                'font'      => ['bold' => true, 'size' => 10],
+                'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getStyle('A' . $row)->applyFromArray($styleBorderThin);
 
-        // Fill zebra
-        $fillColor = ($r % 2 === 0) ? 'FFFFFFFF' : 'FFFAFBFC';
-        $sheet->getStyle('A' . $row . ':' . $lastCol . $row)->getFill()
-            ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
-            ->getStartColor()->setARGB($fillColor);
+            $fillColor = ($r % 2 === 0) ? 'FFFFFFFF' : 'FFFAFBFC';
+            $sheet->getStyle('A' . $row . ':' . $lastCol . $row)->getFill()
+                ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                ->getStartColor()->setARGB($fillColor);
 
-        $colIdx = 2;
-        foreach ($kab_active as $kab) {
-            $kid  = (int)$kab['id'];
-            $real = $realisasi_matrix[$pk][$kid] ?? 0;
-            $tgt  = $target_matrix[$pk][$kid]  ?? 0;
-            $pct  = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
+            $colIdx = 2;
+            foreach ($kab_active as $kab) {
+                $kid  = (int)$kab['id'];
+                $real = $realisasi_matrix[$pk][$kid] ?? 0;
+                $tgt  = $target_matrix[$pk][$kid]  ?? 0;
+                $pct  = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
 
+                $cT = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
+                $cR = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+                $cP = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
+
+                $sheet->setCellValue($cT . $row, $tgt > 0 ? $tgt : '');
+                $sheet->setCellValue($cR . $row, $real > 0 ? $real : '');
+                $sheet->setCellValue($cP . $row, ($tgt > 0 || $real > 0) ? ($pct >= 999 ? 999 : round($pct, 1)) : '');
+
+                if ($tgt > 0)  $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+                if ($real > 0) $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+                if ($tgt > 0 || $real > 0) {
+                    $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
+                }
+
+                $sheet->getStyle($cT . $row . ':' . $cP . $row)->applyFromArray([
+                    'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT],
+                    'borders'   => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
+                                                     'color'       => ['argb' => 'FFE2E8F0']]],
+                ]);
+                $colIdx += 3;
+            }
+
+            $baris_pct = $baris_tgt_total > 0 ? ($baris_real_total / $baris_tgt_total) * 100 : ($baris_real_total > 0 ? 999 : 0);
             $cT = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
             $cR = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
             $cP = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
-
-            $sheet->setCellValue($cT . $row, $tgt > 0 ? $tgt : '');
-            $sheet->setCellValue($cR . $row, $real > 0 ? $real : '');
-            $sheet->setCellValue($cP . $row, ($tgt > 0 || $real > 0) ? ($pct >= 999 ? 999 : round($pct, 1)) : '');
-
-            if ($tgt > 0)  $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
-            if ($real > 0) $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
-            if ($tgt > 0 || $real > 0) {
-                $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
-            }
-
+            $sheet->setCellValue($cT . $row, $baris_tgt_total > 0 ? $baris_tgt_total : '');
+            $sheet->setCellValue($cR . $row, $baris_real_total > 0 ? $baris_real_total : '');
+            $sheet->setCellValue($cP . $row, ($baris_tgt_total > 0 || $baris_real_total > 0) ? ($baris_pct >= 999 ? 999 : round($baris_pct, 1)) : '');
+            $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+            $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+            $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
             $sheet->getStyle($cT . $row . ':' . $cP . $row)->applyFromArray([
+                'font'      => ['bold' => true],
+                'fill'      => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                                'startColor' => ['argb' => 'FFF0FAF6']],
                 'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT],
                 'borders'   => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
                                                  'color'       => ['argb' => 'FFE2E8F0']]],
             ]);
-            $colIdx += 3;
+
+            $row++;
+            $r++;
         }
 
-        // Kolom total baris
-        $baris_pct = $baris_tgt_total > 0 ? ($baris_real_total / $baris_tgt_total) * 100 : ($baris_real_total > 0 ? 999 : 0);
+        $sheet->setCellValue('A' . $row, 'GRAND TOTAL');
+        $sheet->getStyle('A' . $row)->applyFromArray($styleTotalRow);
+
+        $gt_tgt_all = 0; $gt_real_all = 0;
+        $colIdx = 2;
+        foreach ($kab_active as $kab) {
+            $kid = (int)$kab['id'];
+            $gt  = $grand_tgt[$kid]  ?? 0;
+            $gr  = $grand_real[$kid] ?? 0;
+            $gt_tgt_all  += $gt;
+            $gt_real_all += $gr;
+            $gp = $gt > 0 ? ($gr / $gt) * 100 : ($gr > 0 ? 999 : 0);
+
+            $cT = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
+            $cR = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $cP = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
+            $sheet->setCellValue($cT . $row, $gt > 0 ? $gt : '');
+            $sheet->setCellValue($cR . $row, $gr > 0 ? $gr : '');
+            $sheet->setCellValue($cP . $row, ($gt > 0 || $gr > 0) ? ($gp >= 999 ? 999 : round($gp, 1)) : '');
+            $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+            $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
+            $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
+            $sheet->getStyle($cT . $row . ':' . $cP . $row)->applyFromArray($styleTotalRow);
+            $colIdx += 3;
+        }
+        $final_pct = $gt_tgt_all > 0 ? ($gt_real_all / $gt_tgt_all) * 100 : 0;
         $cT = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
         $cR = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
         $cP = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
-        $sheet->setCellValue($cT . $row, $baris_tgt_total > 0 ? $baris_tgt_total : '');
-        $sheet->setCellValue($cR . $row, $baris_real_total > 0 ? $baris_real_total : '');
-        $sheet->setCellValue($cP . $row, ($baris_tgt_total > 0 || $baris_real_total > 0) ? ($baris_pct >= 999 ? 999 : round($baris_pct, 1)) : '');
-        $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
-        $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
-        $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
-        $sheet->getStyle($cT . $row . ':' . $cP . $row)->applyFromArray([
-            'font'      => ['bold' => true],
-            'fill'      => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                            'startColor' => ['argb' => 'FFF0FAF6']],
-            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT],
-            'borders'   => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                                             'color'       => ['argb' => 'FFE2E8F0']]],
-        ]);
-
-        $row++;
-        $r++;
-    }
-
-    // ── Baris Grand Total ─────────────────────────────────────────────────────
-    $sheet->setCellValue('A' . $row, 'GRAND TOTAL');
-    $sheet->getStyle('A' . $row)->applyFromArray($styleTotalRow);
-
-    $gt_tgt_all = 0; $gt_real_all = 0;
-    $colIdx = 2;
-    foreach ($kab_active as $kab) {
-        $kid = (int)$kab['id'];
-        $gt  = $grand_tgt[$kid]  ?? 0;
-        $gr  = $grand_real[$kid] ?? 0;
-        $gt_tgt_all  += $gt;
-        $gt_real_all += $gr;
-        $gp = $gt > 0 ? ($gr / $gt) * 100 : ($gr > 0 ? 999 : 0);
-
-        $cT = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
-        $cR = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
-        $cP = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
-        $sheet->setCellValue($cT . $row, $gt > 0 ? $gt : '');
-        $sheet->setCellValue($cR . $row, $gr > 0 ? $gr : '');
-        $sheet->setCellValue($cP . $row, ($gt > 0 || $gr > 0) ? ($gp >= 999 ? 999 : round($gp, 1)) : '');
+        $sheet->setCellValue($cT . $row, $gt_tgt_all);
+        $sheet->setCellValue($cR . $row, $gt_real_all);
+        $sheet->setCellValue($cP . $row, round($final_pct, 1));
         $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
         $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
         $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
         $sheet->getStyle($cT . $row . ':' . $cP . $row)->applyFromArray($styleTotalRow);
-        $colIdx += 3;
-    }
-    $final_pct = $gt_tgt_all > 0 ? ($gt_real_all / $gt_tgt_all) * 100 : 0;
-    $cT = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx);
-    $cR = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
-    $cP = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 2);
-    $sheet->setCellValue($cT . $row, $gt_tgt_all);
-    $sheet->setCellValue($cR . $row, $gt_real_all);
-    $sheet->setCellValue($cP . $row, round($final_pct, 1));
-    $sheet->getStyle($cT . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
-    $sheet->getStyle($cR . $row)->getNumberFormat()->setFormatCode($fmtRupiah);
-    $sheet->getStyle($cP . $row)->getNumberFormat()->setFormatCode('0.0"%"');
-    $sheet->getStyle($cT . $row . ':' . $cP . $row)->applyFromArray($styleTotalRow);
-    $row++;
 
-    // ── Sheet 2: Ringkasan per Kabupaten ──────────────────────────────────────
-    $sheet2 = $spreadsheet->createSheet();
-    $sheet2->setTitle('Ringkasan per Kabupaten');
+        $sheet2 = $spreadsheet->createSheet();
+        $sheet2->setTitle('Ringkasan per Kabupaten');
 
-    $sheet2->setCellValue('A1', $judul);
-    $sheet2->getStyle('A1')->applyFromArray([
-        'font'      => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF1E6F5C']],
-    ]);
-    $sheet2->mergeCells('A1:G1');
-    $sheet2->setCellValue('A2', $filterInfo);
-    $sheet2->getStyle('A2')->applyFromArray([
-        'font' => ['size' => 10, 'color' => ['argb' => 'FF718096'], 'italic' => true],
-    ]);
-    $sheet2->mergeCells('A2:G2');
+        $sheet2->setCellValue('A1', $judul);
+        $sheet2->getStyle('A1')->applyFromArray([
+            'font'      => ['bold' => true, 'size' => 13, 'color' => ['argb' => 'FF1E6F5C']],
+        ]);
+        $sheet2->mergeCells('A1:G1');
+        $sheet2->setCellValue('A2', $filterInfo);
+        $sheet2->getStyle('A2')->applyFromArray([
+            'font' => ['size' => 10, 'color' => ['argb' => 'FF718096'], 'italic' => true],
+        ]);
+        $sheet2->mergeCells('A2:G2');
 
-    $headers2 = ['No', 'Kabupaten', 'Target NTE (Rp)', 'Realisasi NTE (Rp)', 'Selisih (Rp)', 'Capaian (%)', 'Status'];
-    foreach ($headers2 as $ci => $hdr) {
-        $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci + 1);
-        $sheet2->setCellValue($col . '4', $hdr);
-        $sheet2->getStyle($col . '4')->applyFromArray($styleHeader);
-    }
+        $headers2 = ['No', 'Kabupaten', 'Target NTE (Rp)', 'Realisasi NTE (Rp)', 'Selisih (Rp)', 'Capaian (%)', 'Status'];
+        foreach ($headers2 as $ci => $hdr) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci + 1);
+            $sheet2->setCellValue($col . '4', $hdr);
+            $sheet2->getStyle($col . '4')->applyFromArray($styleHeader);
+        }
 
-    $r2 = 5; $no2 = 1;
-    foreach ($kab_active as $kab) {
-        $kid  = (int)$kab['id'];
-        $tgt  = $grand_tgt[$kid]  ?? 0;
-        $real = $grand_real[$kid] ?? 0;
-        $sls  = $real - $tgt;
-        $pct2 = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
-        $status = $pct2 >= 100 ? 'Tercapai' : ($pct2 >= 75 ? 'Hampir Tercapai' : ($pct2 >= 50 ? 'Perlu Perhatian' : 'Di Bawah Target'));
+        $r2 = 5; $no2 = 1;
+        foreach ($kab_active as $kab) {
+            $kid  = (int)$kab['id'];
+            $tgt  = $grand_tgt[$kid]  ?? 0;
+            $real = $grand_real[$kid] ?? 0;
+            $sls  = $real - $tgt;
+            $pct2 = $tgt > 0 ? ($real / $tgt) * 100 : ($real > 0 ? 999 : 0);
+            $status = $pct2 >= 100 ? 'Tercapai' : ($pct2 >= 75 ? 'Hampir Tercapai' : ($pct2 >= 50 ? 'Perlu Perhatian' : 'Di Bawah Target'));
 
-        $fillZ = ($no2 % 2 === 0) ? 'FFFAFBFC' : 'FFFFFFFF';
-        $sheet2->setCellValue('A' . $r2, $no2);
-        $sheet2->setCellValue('B' . $r2, $kab['nama_kabupaten']);
-        $sheet2->setCellValue('C' . $r2, $tgt > 0 ? $tgt : '');
-        $sheet2->setCellValue('D' . $r2, $real > 0 ? $real : '');
-        $sheet2->setCellValue('E' . $r2, ($tgt > 0 || $real > 0) ? $sls : '');
-        $sheet2->setCellValue('F' . $r2, ($tgt > 0 || $real > 0) ? ($pct2 >= 999 ? 999 : round($pct2, 1)) : '');
-        $sheet2->setCellValue('G' . $r2, $status);
+            $fillZ = ($no2 % 2 === 0) ? 'FFFAFBFC' : 'FFFFFFFF';
+            $sheet2->setCellValue('A' . $r2, $no2);
+            $sheet2->setCellValue('B' . $r2, $kab['nama_kabupaten']);
+            $sheet2->setCellValue('C' . $r2, $tgt > 0 ? $tgt : '');
+            $sheet2->setCellValue('D' . $r2, $real > 0 ? $real : '');
+            $sheet2->setCellValue('E' . $r2, ($tgt > 0 || $real > 0) ? $sls : '');
+            $sheet2->setCellValue('F' . $r2, ($tgt > 0 || $real > 0) ? ($pct2 >= 999 ? 999 : round($pct2, 1)) : '');
+            $sheet2->setCellValue('G' . $r2, $status);
 
+            foreach (['C', 'D', 'E'] as $c) {
+                $sheet2->getStyle($c . $r2)->getNumberFormat()->setFormatCode($fmtRupiah);
+                $sheet2->getStyle($c . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+            }
+            $sheet2->getStyle('F' . $r2)->getNumberFormat()->setFormatCode('0.0"%"');
+            $sheet2->getStyle('F' . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet2->getStyle('A' . $r2 . ':G' . $r2)->getFill()
+                ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+                ->getStartColor()->setARGB($fillZ);
+            $sheet2->getStyle('A' . $r2 . ':G' . $r2)->applyFromArray($styleBorderThin);
+
+            $statusColor = match($status) {
+                'Tercapai'        => 'FF1E6F5C',
+                'Hampir Tercapai' => 'FF0E7490',
+                'Perlu Perhatian' => 'FFB45309',
+                default           => 'FFB91C1C',
+            };
+            $sheet2->getStyle('G' . $r2)->getFont()->getColor()->setARGB($statusColor);
+            $sheet2->getStyle('G' . $r2)->getFont()->setBold(true);
+
+            $r2++; $no2++;
+        }
+
+        $sheet2->setCellValue('A' . $r2, '');
+        $sheet2->setCellValue('B' . $r2, 'GRAND TOTAL');
+        $sheet2->setCellValue('C' . $r2, $total_target);
+        $sheet2->setCellValue('D' . $r2, $total_realisasi);
+        $sheet2->setCellValue('E' . $r2, $total_realisasi - $total_target);
+        $sheet2->setCellValue('F' . $r2, round($final_pct ?? ($total_target > 0 ? ($total_realisasi / $total_target * 100) : 0), 1));
+        $sheet2->setCellValue('G' . $r2, '');
         foreach (['C', 'D', 'E'] as $c) {
             $sheet2->getStyle($c . $r2)->getNumberFormat()->setFormatCode($fmtRupiah);
-            $sheet2->getStyle($c . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
         }
         $sheet2->getStyle('F' . $r2)->getNumberFormat()->setFormatCode('0.0"%"');
-        $sheet2->getStyle('F' . $r2)->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-        $sheet2->getStyle('A' . $r2 . ':G' . $r2)->getFill()
-            ->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
-            ->getStartColor()->setARGB($fillZ);
-        $sheet2->getStyle('A' . $r2 . ':G' . $r2)->applyFromArray($styleBorderThin);
+        $sheet2->getStyle('A' . $r2 . ':G' . $r2)->applyFromArray($styleTotalRow);
 
-        // Warna status
-        $statusColor = match($status) {
-            'Tercapai'        => 'FF1E6F5C',
-            'Hampir Tercapai' => 'FF0E7490',
-            'Perlu Perhatian' => 'FFB45309',
-            default           => 'FFB91C1C',
-        };
-        $sheet2->getStyle('G' . $r2)->getFont()->getColor()->setARGB($statusColor);
-        $sheet2->getStyle('G' . $r2)->getFont()->setBold(true);
+        $sheet->getColumnDimension('A')->setWidth(28);
+        for ($ci = 2; $ci <= 1 + $nKab * 3 + 3; $ci++) {
+            $cl = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci);
+            $isPercent = ($ci - 2) % 3 === 2;
+            $sheet->getColumnDimension($cl)->setWidth($isPercent ? 10 : 18);
+        }
+        $sheet->getRowDimension($headerRow1)->setRowHeight(28);
+        $sheet->getRowDimension($headerRow2)->setRowHeight(22);
 
-        $r2++; $no2++;
+        $sheet2->getColumnDimension('A')->setWidth(5);
+        $sheet2->getColumnDimension('B')->setWidth(26);
+        foreach (['C', 'D', 'E'] as $c) $sheet2->getColumnDimension($c)->setWidth(22);
+        $sheet2->getColumnDimension('F')->setWidth(13);
+        $sheet2->getColumnDimension('G')->setWidth(20);
+        $sheet2->getRowDimension(4)->setRowHeight(26);
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $fname = 'Capaian-Target-NTE-' . $tahun_filter;
+        if ($kab_filter) $fname .= '-Kab' . $kab_filter;
+        if ($kat_filter) $fname .= '-Kat' . $kat_filter;
+        $fname .= '.xlsx';
     }
-
-    // Baris total sheet 2
-    $sheet2->setCellValue('A' . $r2, '');
-    $sheet2->setCellValue('B' . $r2, 'GRAND TOTAL');
-    $sheet2->setCellValue('C' . $r2, $total_target);
-    $sheet2->setCellValue('D' . $r2, $total_realisasi);
-    $sheet2->setCellValue('E' . $r2, $total_realisasi - $total_target);
-    $sheet2->setCellValue('F' . $r2, round($final_pct ?? ($total_target > 0 ? ($total_realisasi / $total_target * 100) : 0), 1));
-    $sheet2->setCellValue('G' . $r2, '');
-    foreach (['C', 'D', 'E'] as $c) {
-        $sheet2->getStyle($c . $r2)->getNumberFormat()->setFormatCode($fmtRupiah);
-    }
-    $sheet2->getStyle('F' . $r2)->getNumberFormat()->setFormatCode('0.0"%"');
-    $sheet2->getStyle('A' . $r2 . ':G' . $r2)->applyFromArray($styleTotalRow);
-
-    // Lebar kolom sheet 1
-    $sheet->getColumnDimension('A')->setWidth(28);
-    for ($ci = 2; $ci <= 1 + $nKab * 3 + 3; $ci++) {
-        $cl = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci);
-        $isPercent = ($ci - 2) % 3 === 2;
-        $sheet->getColumnDimension($cl)->setWidth($isPercent ? 10 : 18);
-    }
-    $sheet->getRowDimension($headerRow1)->setRowHeight(28);
-    $sheet->getRowDimension($headerRow2)->setRowHeight(22);
-
-    // Lebar kolom sheet 2
-    $sheet2->getColumnDimension('A')->setWidth(5);
-    $sheet2->getColumnDimension('B')->setWidth(26);
-    foreach (['C', 'D', 'E'] as $c) $sheet2->getColumnDimension($c)->setWidth(22);
-    $sheet2->getColumnDimension('F')->setWidth(13);
-    $sheet2->getColumnDimension('G')->setWidth(20);
-    $sheet2->getRowDimension(4)->setRowHeight(26);
-
-    // Aktifkan sheet pertama saat dibuka
-    $spreadsheet->setActiveSheetIndex(0);
-
-    // ── Nama file & output ────────────────────────────────────────────────────
-    $fname = 'Capaian-Target-NTE-' . $tahun_filter;
-    if ($kab_filter) $fname .= '-Kab' . $kab_filter;
-    if ($kat_filter) $fname .= '-Kat' . $kat_filter;
-    $fname .= '.xlsx';
 
     while (ob_get_level() > 0) ob_end_clean();
     header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -1218,6 +1489,13 @@ require_once 'header.php';
       <span><span class="badge cvtp-status-ok" style="font-size:10px;padding:2px 6px;font-weight:600">Sesuai target</span></span>
       <span><span class="badge cvtp-status-no" style="font-size:10px;padding:2px 6px;font-weight:600">Belum sesuai</span></span>
       <span><span class="badge cvtp-status-na" style="font-size:10px;padding:2px 6px;font-weight:600">Tanpa target</span></span>
+      <a href="?export=excel&tahun=<?= $tahun_filter ?>&kab_id=<?= $kab_filter ?>&kat_id=<?= $kat_filter ?>&mode=penyuluh"
+         class="btn btn-outline-success btn-sm py-0 px-2"
+         style="font-size:11px;line-height:1.8"
+         title="Unduh Excel detail per penyuluh per komoditas"
+         aria-label="Unduh Excel">
+        <i class="bi bi-file-earmark-excel me-1"></i>Unduh Excel
+      </a>
     </div>
   </div>
   <div class="card-body p-0">

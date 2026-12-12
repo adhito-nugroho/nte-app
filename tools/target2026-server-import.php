@@ -1,5 +1,12 @@
 <?php
 // ================================================================
+// [DEPRECATED] Skrip lama: masih berisi 82 baris target 2026
+// (total Rp390.277.280.555). Jangan dipakai lagi.
+//
+// Gunakan: tools/realign-target-2026-server.php
+// yang berisi 93 baris / Rp153.471.498.055 dan menghapus seluruh
+// target 2026 lama (termasuk penyuluh yang tidak ada di usulan).
+// ================================================================
 // Impor target 2026 ke DB server. Dijalankan oleh _run-import-target.bat.
 // - Penyuluh dicocokkan berdasarkan NAMA (id berbeda antar server/lokal).
 // - Komoditas dipetakan ke jenis_produk server; produk kategori yang

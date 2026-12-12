@@ -1,0 +1,940 @@
+{
+    "source": "DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx",
+    "sheet": "rincian penyuluh",
+    "tahun": 2026,
+    "rows": 93,
+    "penyuluh_count": 18,
+    "total": 153471498055,
+    "items": [
+        {
+            "penyuluh": "GATOT BUDI SANTOSO",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 268485000,
+            "volume": 178.99,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "GATOT BUDI SANTOSO",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 1722000000,
+            "volume": 492000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "HARTANTI, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 1150000000,
+            "volume": 460,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "HARTANTI, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 987500000,
+            "volume": 395,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "HARTANTI, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 187500000,
+            "volume": 12500,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "HARTANTI, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 1710000000,
+            "volume": 380000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "IMAD AQIL RABBANI",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 420000000,
+            "volume": 105000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "MUHAMMAD SAUQI AL BANA",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 30000000,
+            "volume": 20,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "MUHAMMAD SAUQI AL BANA",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 20000000,
+            "volume": 2,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "MUHAMMAD SAUQI AL BANA",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 54000000,
+            "volume": 12000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "MUJIYONO, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 2494000000,
+            "volume": 1339,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "MUJIYONO, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 21078000,
+            "volume": 35130,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "MUJIYONO, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Padi",
+            "kategori": "Padi",
+            "target": 50339055,
+            "volume": 7744.47,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Padi (kg)"
+        },
+        {
+            "penyuluh": "MUJIYONO, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 303830000,
+            "volume": 13210,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "MUJIYONO, S.P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 34555716000,
+            "volume": 7679048,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Rizki Pratama W. P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Jamur Segar",
+            "kategori": "Jamur",
+            "target": 7200000,
+            "volume": 480,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Jamur Segar (kg)"
+        },
+        {
+            "penyuluh": "Rizki Pratama W. P.",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 33750000,
+            "volume": 7500,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Baglog Jamur",
+            "kategori": "Jamur",
+            "target": 25000000,
+            "volume": 10000,
+            "satuan": "buah",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Baglog (buah)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Buah-Buahan Dan Biji-Bijian",
+            "kategori": "Buah-Buahan Dan Biji-Bijian",
+            "target": 112500000,
+            "volume": 7500,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Buah (kg)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 1119000000,
+            "volume": 373,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 150000000,
+            "volume": 100,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Pupuk Kandang",
+            "kategori": "Pupuk Kandang",
+            "target": 20000000,
+            "volume": 800,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Pupuk Organik (kg)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 7340000,
+            "volume": 734,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Sofyan",
+            "kabupaten": "BOJONEGORO",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 3750000000,
+            "volume": 250000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Umi Chomsatur R",
+            "kabupaten": "GRESIK",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 262500000,
+            "volume": 75,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Umi Chomsatur R",
+            "kabupaten": "GRESIK",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 6000000,
+            "volume": 400,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "Umi Chomsatur R",
+            "kabupaten": "GRESIK",
+            "produk": "Lebah Madu",
+            "kategori": "Lebah Madu",
+            "target": 21000000,
+            "volume": 120,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Madu (kg)"
+        },
+        {
+            "penyuluh": "Umi Chomsatur R",
+            "kabupaten": "GRESIK",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 4888000000,
+            "volume": 1040000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "DUL ROKIM, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 264000000,
+            "volume": 88,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "DUL ROKIM, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 30400000,
+            "volume": 1520,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "DUL ROKIM, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Padi",
+            "kategori": "Padi",
+            "target": 16770000000,
+            "volume": 2580000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Padi (kg)"
+        },
+        {
+            "penyuluh": "DUL ROKIM, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 40000000,
+            "volume": 2000,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "DUL ROKIM, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 1720000000,
+            "volume": 340000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Nali, SP",
+            "kabupaten": "LAMONGAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 375000000,
+            "volume": 125,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Nali, SP",
+            "kabupaten": "LAMONGAN",
+            "produk": "Padi",
+            "kategori": "Padi",
+            "target": 13650000000,
+            "volume": 2100000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Padi (kg)"
+        },
+        {
+            "penyuluh": "Nali, SP",
+            "kabupaten": "LAMONGAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 20000000,
+            "volume": 1000,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Nali, SP",
+            "kabupaten": "LAMONGAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 2100000000,
+            "volume": 225000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Baglog Jamur",
+            "kategori": "Jamur",
+            "target": 4500000,
+            "volume": 15000,
+            "satuan": "buah",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Baglog (buah)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 60000000,
+            "volume": 20,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 225000000,
+            "volume": 75,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Jamur Segar",
+            "kategori": "Jamur",
+            "target": 9000000,
+            "volume": 600,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Jamur Segar (kg)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Padi",
+            "kategori": "Padi",
+            "target": 7150000000,
+            "volume": 1100000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Padi (kg)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 50000000,
+            "volume": 2500,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "NUR'AISYAH, S.P.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 10000000,
+            "volume": 2500,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "SRI AGUS INDARYANI, S.Hut.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 200000000,
+            "volume": 67,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "SRI AGUS INDARYANI, S.Hut.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Padi",
+            "kategori": "Padi",
+            "target": 390000000,
+            "volume": 60000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Padi (kg)"
+        },
+        {
+            "penyuluh": "SRI AGUS INDARYANI, S.Hut.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 20000000,
+            "volume": 1000,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "SRI AGUS INDARYANI, S.Hut.",
+            "kabupaten": "LAMONGAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 1368000000,
+            "volume": 342000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "AKHMAD BISRI, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 627500000,
+            "volume": 251,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "AKHMAD BISRI, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 107500000,
+            "volume": 20,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "AKHMAD BISRI, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 15000000,
+            "volume": 1000,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "AKHMAD BISRI, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Jamur Segar",
+            "kategori": "Jamur",
+            "target": 27000000,
+            "volume": 1800,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Jamur Segar (kg)"
+        },
+        {
+            "penyuluh": "AKHMAD BISRI, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 30000000,
+            "volume": 1000,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "AKHMAD BISRI, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 9000000000,
+            "volume": 2000000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Buah-Buahan Dan Biji-Bijian",
+            "kategori": "Buah-Buahan Dan Biji-Bijian",
+            "target": 57000000,
+            "volume": 3000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Buah (kg)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 100000000,
+            "volume": 40,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 15000000,
+            "volume": 15,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 15000000,
+            "volume": 1000,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Jamur Segar",
+            "kategori": "Jamur",
+            "target": 27000000,
+            "volume": 1800,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Jamur Segar (kg)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Lebah Madu",
+            "kategori": "Lebah Madu",
+            "target": 3000000,
+            "volume": 5,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Madu (kg)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 60000000,
+            "volume": 2000,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 4500000000,
+            "volume": 1000000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Dian Anggraeni Setyaningrum, S.P.",
+            "kabupaten": "TUBAN",
+            "produk": "Wisata Alam",
+            "kategori": "Wisata Alam",
+            "target": 15000000,
+            "volume": 3000,
+            "satuan": null,
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Wisata Alam"
+        },
+        {
+            "penyuluh": "Samsu Nastain, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Buah-Buahan Dan Biji-Bijian",
+            "kategori": "Buah-Buahan Dan Biji-Bijian",
+            "target": 20000000,
+            "volume": 1000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Buah (kg)"
+        },
+        {
+            "penyuluh": "Samsu Nastain, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 300000000,
+            "volume": 120,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Samsu Nastain, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 147000000,
+            "volume": 36,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Samsu Nastain, SP",
+            "kabupaten": "TUBAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 54000000,
+            "volume": 3600,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "Samsu Nastain, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 45000000,
+            "volume": 1500,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Samsu Nastain, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 5400000000,
+            "volume": 1200000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Sarpan, Sp",
+            "kabupaten": "TUBAN",
+            "produk": "Buah-Buahan Dan Biji-Bijian",
+            "kategori": "Buah-Buahan Dan Biji-Bijian",
+            "target": 42000000,
+            "volume": 1200,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Buah (kg)"
+        },
+        {
+            "penyuluh": "Sarpan, Sp",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 300000000,
+            "volume": 120,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Sarpan, Sp",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 48700000,
+            "volume": 11,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Sarpan, Sp",
+            "kabupaten": "TUBAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 61200000,
+            "volume": 4000,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "Sarpan, Sp",
+            "kabupaten": "TUBAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 37260000,
+            "volume": 2484,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Sarpan, Sp",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 4500000000,
+            "volume": 1000000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Soiman, SST",
+            "kabupaten": "TUBAN",
+            "produk": "air nira",
+            "kategori": "Nira",
+            "target": 24000000,
+            "volume": 1600,
+            "satuan": "ltr",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Nira(ltr)"
+        },
+        {
+            "penyuluh": "Soiman, SST",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 375000000,
+            "volume": 150,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Soiman, SST",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 20000000,
+            "volume": 20,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Soiman, SST",
+            "kabupaten": "TUBAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 10000000,
+            "volume": 1000,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "Soiman, SST",
+            "kabupaten": "TUBAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 45000000,
+            "volume": 1500,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Soiman, SST",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 15750000000,
+            "volume": 3500000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Baglog Jamur",
+            "kategori": "Jamur",
+            "target": 10000000,
+            "volume": 4000,
+            "satuan": "buah",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Baglog (buah)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Buah-Buahan Dan Biji-Bijian",
+            "kategori": "Buah-Buahan Dan Biji-Bijian",
+            "target": 480000000,
+            "volume": 12000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Buah (kg)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Hutan Kayu",
+            "kategori": "Hasil Hutan Kayu",
+            "target": 375000000,
+            "volume": 150,
+            "satuan": "m3",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Log (m3)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Hasil Wana Ternak (Silvopastura)",
+            "kategori": "Hasil Wana Ternak (Silvopastura)",
+            "target": 20000000,
+            "volume": 20,
+            "satuan": "ekor",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Ternak (ekor)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "HMT",
+            "kategori": "HMT",
+            "target": 18000000,
+            "volume": 1200,
+            "satuan": "ikat",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: HMT (ikat)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Jamur Segar",
+            "kategori": "Jamur",
+            "target": 10500000,
+            "volume": 700,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Jamur Segar (kg)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Pembibitan Mangrove",
+            "kategori": "Pembibitan Mangrove",
+            "target": 195000000,
+            "volume": 130000,
+            "satuan": null,
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Pembibitan Mangrove"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Pupuk Kandang",
+            "kategori": "Pupuk Kandang",
+            "target": 19200000,
+            "volume": 2400,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Pupuk Organik (kg)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "kategori": "Rotan, Sagu, Nipah, Aren, Bambu",
+            "target": 30000000,
+            "volume": 1000,
+            "satuan": "batang",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Bambu \n(batang)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Hias",
+            "kategori": "Tanaman Hias",
+            "target": 3000000,
+            "volume": 300,
+            "satuan": null,
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Tanaman Hias"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Tanaman Pangan Hasil Agroforestry",
+            "kategori": "Tanaman Pangan Hasil Agroforestry",
+            "target": 11250000000,
+            "volume": 2500000,
+            "satuan": "kg",
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Agro (kg)"
+        },
+        {
+            "penyuluh": "Suwiyono, SP",
+            "kabupaten": "TUBAN",
+            "produk": "Wisata Alam",
+            "kategori": "Wisata Alam",
+            "target": 450000000,
+            "volume": 300,
+            "satuan": null,
+            "keterangan": "Import target Excel: DAFTAR USUL NTE cdk bjn 2026 (update 25 Feb) (1).xlsx | Komoditas: Wisata Alam"
+        }
+    ]
+}

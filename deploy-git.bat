@@ -45,7 +45,7 @@ if errorlevel 1 (
 )
 
 :: 1. Commit lokal (jika ada perubahan) lalu push ke GitHub
-echo [1/3] Mendorong perubahan lokal ke GitHub...
+echo [1/4] Mendorong perubahan lokal ke GitHub...
 echo.
 
 git add .
@@ -85,14 +85,14 @@ echo Push berhasil!
 :: ada di server tetap utuh. vendor juga tidak ditimpa (jalankan
 :: "composer install" sekali di server bila dependency berubah).
 echo.
-echo [2/3] Mengunduh dan menimpa update kode ke server...
+echo [2/4] Mengunduh dan menimpa update kode ke server...
 echo *(Jika diminta password SSH, masukkan password akun server)*
 echo.
 echo CATATAN: Folder uploads (arsip import) di server tidak akan diubah.
 echo.
 
 :: Path kode/aset yang di-deploy (uploads & vendor tidak termasuk).
-set "DEPLOY_PATHS=assets config.php footer.php header.php import.php import_target.php index.php laporan_penyuluh.php laporan_produk.php laporan_realisasi_penyuluh.php master_penyuluh.php merge_penyuluh.php target.php transaksi.php dashboard_target_kab.php tests composer.json composer.lock deploy-git.bat setup-server.bat .gitignore"
+set "DEPLOY_PATHS=assets config.php footer.php header.php import.php import_target.php index.php laporan_penyuluh.php laporan_produk.php laporan_realisasi_penyuluh.php master_penyuluh.php merge_penyuluh.php target.php transaksi.php dashboard_target_kab.php tests sql tools composer.json composer.lock deploy-git.bat setup-server.bat .gitignore"
 
 :: Hapus index.lock, fetch, lalu checkout hanya path kode dari origin.
 ssh -p %SERVER_PORT% %SERVER_USER%@%SERVER_IP% "%REMOTE_GIT% config --global --add safe.directory %REMOTE_DIR:\=/% && %%SystemRoot%%\System32\attrib.exe -R -S -H %REMOTE_DIR%\.git\index >nul 2>nul & del /F /Q %REMOTE_DIR%\.git\index.lock >nul 2>nul & %REMOTE_GIT% -C %REMOTE_DIR% fetch origin %BRANCH% && %REMOTE_GIT% -C %REMOTE_DIR% read-tree HEAD && %REMOTE_GIT% -C %REMOTE_DIR% checkout origin/%BRANCH% -- %DEPLOY_PATHS% && %REMOTE_GIT% -C %REMOTE_DIR% update-ref refs/heads/%BRANCH% origin/%BRANCH%"
@@ -111,7 +111,7 @@ echo Git Pull di server berhasil!
 
 :: 3. Verifikasi commit yang aktif di server
 echo.
-echo [3/3] Verifikasi versi di server...
+echo [3/4] Verifikasi versi di server... 
 
 ssh -p %SERVER_PORT% %SERVER_USER%@%SERVER_IP% "%REMOTE_GIT% -C %REMOTE_DIR% log -1 --oneline"
 
@@ -121,8 +121,33 @@ if errorlevel 1 (
 )
 
 echo.
+echo [4/4] Selaraskan target penyuluh 2026 di DATABASE server?
+echo.
+echo  Angka target di aplikasi disimpan di DATABASE, bukan di file kode.
+echo  Deploy kode saja TIDAK akan mengubah angka target.
+echo  Langkah ini mengganti target_nte 2026 server menjadi 93 baris /
+echo  Rp153.471.498.055 (sama dengan target kabupaten 2026).
+echo.
+
+set "REALIGN=0"
+set "realign="
+set /p realign="Jalankan penyelarasan target 2026 sekarang? (y/N): "
+if /i "!realign!"=="y" set "REALIGN=1"
+
+if "!REALIGN!"=="0" (
+    echo Dilewati. Jalankan import-target-server.bat kapan saja untuk menyelaraskan.
+) else (
+    call "%~dp0import-target-server.bat" /y
+    if errorlevel 1 (
+        echo.
+        echo [PERINGATAN] Penyelarasan target database gagal.
+        echo Jalankan import-target-server.bat secara manual untuk melihat detail.
+    )
+)
+
+echo.
 echo ======================================================
-echo  DEPLOYMENT BERHASIL!
+echo  DEPLOYMENT SELESAI
 echo  URL Server : http://%SERVER_IP%/website-cdk/nte-app (sesuaikan)
 echo ======================================================
 pause

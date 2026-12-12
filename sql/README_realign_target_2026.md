@@ -18,6 +18,34 @@ LAMONGAN Rp44.455.900.000, GRESIK Rp5.177.500.000.
 
 > Tahun selain 2026 **tidak disentuh**.
 
+> **Penting:** `deploy-git.bat` hanya memperbarui **file kode** di server.
+> Angka target tersimpan di tabel `target_nte` (database), jadi angka tidak
+> akan berubah hanya dengan deploy kode. Gunakan salah satu cara di bawah
+> untuk memperbarui database. `deploy-git.bat` sekarang menanyakan apakah
+> penyelarasan database ingin dijalankan setelah deploy.
+
+---
+
+## Cara 1 — `import-target-server.bat` (paling cepat, disarankan)
+
+1. Pastikan file lokal sudah lengkap (folder `sql/` dan `tools/`).
+2. Klik dua kali `import-target-server.bat` (atau jalankan dari Command Prompt).
+3. Masukkan password SSH akun `adit` saat diminta.
+4. Skrip akan mengunggah `realign-target-2026-server.php` + data JSON ke
+   server, membuat backup, lalu mengganti seluruh target 2026.
+5. Di akhir harus muncul:
+
+   ```
+   Baris    : 93 (harus 93)
+   Penyuluh : 18 (harus 18)
+   Total    : Rp 153.471.498.055
+   Selisih penyuluh - kabupaten: Rp 0 (COCOK)
+   ```
+
+Skrip ini hanya mengubah `target_nte` tahun 2026. Bila verifikasi gagal,
+perubahan di-rollback otomatis. Backup disimpan di
+`C:\laragon\backups\server_target_2026_before_realign_*.sql`.
+
 ---
 
 ## Sebelum mulai: backup database
@@ -34,7 +62,7 @@ File SQL migrasi juga otomatis membuat cadangan khusus target 2026 ke tabel
 
 ---
 
-## Cara 1 — Import lewat halaman aplikasi (disarankan)
+## Cara 2 — Import lewat halaman aplikasi
 
 Cara ini memakai fitur import yang sudah diuji dan bisa mencocokkan ejaan nama
 penyuluh (mis. `Syamsu` → `Samsu Nastain, SP`).
@@ -64,7 +92,7 @@ penyuluh (mis. `Syamsu` → `Samsu Nastain, SP`).
 
 ---
 
-## Cara 2 — Import SQL lewat phpMyAdmin
+## Cara 3 — Import SQL lewat phpMyAdmin
 
 Gunakan cara ini jika tidak bisa login sebagai admin atau ingin langsung ke
 database.

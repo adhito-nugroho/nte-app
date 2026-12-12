@@ -20,9 +20,15 @@ LAMONGAN Rp44.455.900.000, GRESIK Rp5.177.500.000.
 
 > **Penting:** `deploy-git.bat` hanya memperbarui **file kode** di server.
 > Angka target tersimpan di tabel `target_nte` (database), jadi angka tidak
-> akan berubah hanya dengan deploy kode. Gunakan salah satu cara di bawah
-> untuk memperbarui database. `deploy-git.bat` sekarang menanyakan apakah
-> penyelarasan database ingin dijalankan setelah deploy.
+> akan berubah hanya dengan deploy kode. Deploy **tidak lagi** menanyakan
+> penyelarasan setiap kali dijalankan. Bila suatu saat ingin menjalankan
+> penyelarasan lagi, gunakan `import-target-server.bat` atau
+> `deploy-git.bat /realign`.
+>
+> Penyelarasan ini menimpa seluruh target 2026 dengan data di
+> `sql/target_penyuluh_2026.json`. Jadi kalau nanti target diubah lewat
+> aplikasi, jangan jalankan penyelarasan lagi kecuali JSON-nya ikut
+> diperbarui.
 
 ---
 

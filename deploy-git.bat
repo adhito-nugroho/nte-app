@@ -45,7 +45,7 @@ if errorlevel 1 (
 )
 
 :: 1. Commit lokal (jika ada perubahan) lalu push ke GitHub
-echo [1/4] Mendorong perubahan lokal ke GitHub...
+echo [1/3] Mendorong perubahan lokal ke GitHub...
 echo.
 
 git add .
@@ -85,7 +85,7 @@ echo Push berhasil!
 :: ada di server tetap utuh. vendor juga tidak ditimpa (jalankan
 :: "composer install" sekali di server bila dependency berubah).
 echo.
-echo [2/4] Mengunduh dan menimpa update kode ke server...
+echo [2/3] Mengunduh dan menimpa update kode ke server...
 echo *(Jika diminta password SSH, masukkan password akun server)*
 echo.
 echo CATATAN: Folder uploads (arsip import) di server tidak akan diubah.
@@ -111,7 +111,7 @@ echo Git Pull di server berhasil!
 
 :: 3. Verifikasi commit yang aktif di server
 echo.
-echo [3/4] Verifikasi versi di server... 
+echo [3/3] Verifikasi versi di server... 
 
 ssh -p %SERVER_PORT% %SERVER_USER%@%SERVER_IP% "%REMOTE_GIT% -C %REMOTE_DIR% log -1 --oneline"
 
@@ -120,23 +120,12 @@ if errorlevel 1 (
     echo [PERINGATAN] Gagal membaca log Git di server. Deploy tetap dianggap selesai.
 )
 
-echo.
-echo [4/4] Selaraskan target penyuluh 2026 di DATABASE server?
-echo.
-echo  Angka target di aplikasi disimpan di DATABASE, bukan di file kode.
-echo  Deploy kode saja TIDAK akan mengubah angka target.
-echo  Langkah ini mengganti target_nte 2026 server menjadi 93 baris /
-echo  Rp153.471.498.055 (sama dengan target kabupaten 2026).
-echo.
-
-set "REALIGN=0"
-set "realign="
-set /p realign="Jalankan penyelarasan target 2026 sekarang? (y/N): "
-if /i "!realign!"=="y" set "REALIGN=1"
-
-if "!REALIGN!"=="0" (
-    echo Dilewati. Jalankan import-target-server.bat kapan saja untuk menyelaraskan.
-) else (
+:: Penyelarasan target 2026 TIDAK dijalankan otomatis.
+:: Cukup dijalankan sekali (sudah dilakukan). Bila suatu saat perlu lagi,
+:: jalankan: deploy-git.bat /realign   atau   import-target-server.bat
+if /i "%~1"=="/realign" (
+    echo.
+    echo [KHUSUS] Menjalankan penyelarasan target 2026 di database server...
     call "%~dp0import-target-server.bat" /y
     if errorlevel 1 (
         echo.
@@ -148,6 +137,13 @@ if "!REALIGN!"=="0" (
 echo.
 echo ======================================================
 echo  DEPLOYMENT SELESAI
-echo  URL Server : http://%SERVER_IP%/website-cdk/nte-app (sesuaikan)
+echo  Kode sudah diperbarui di server.
+echo.
+echo  CATATAN: deploy ini TIDAK mengubah data target di database.
+echo  Penyelarasan target penyuluh 2026 sudah dilakukan dan tidak
+echo  perlu diulang setiap deploy. Bila suatu saat memang perlu:
+echo     import-target-server.bat
+echo  atau:
+echo     deploy-git.bat /realign
 echo ======================================================
 pause

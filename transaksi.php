@@ -6,6 +6,7 @@ $db = getDB();
 $kab_filter = isset($_GET['kab_id']) ? (int)$_GET['kab_id'] : 0;
 $penyuluh_filter = isset($_GET['penyuluh_id']) ? (int)$_GET['penyuluh_id'] : 0;
 $produk_filter = isset($_GET['produk_id']) ? (int)$_GET['produk_id'] : 0;
+$kelompok_filter = trim((string)($_GET['kelompok'] ?? ''));
 $page = isset($_GET['page']) ? max(1, (int)$_GET['page']) : 1;
 $perPage = 25;
 $offset = ($page - 1) * $perPage;
@@ -19,6 +20,7 @@ $where = "WHERE 1=1";
 if ($kab_filter) $where .= " AND d.kabupaten_id=$kab_filter";
 if ($penyuluh_filter) $where .= " AND d.penyuluh_id=$penyuluh_filter";
 if ($produk_filter) $where .= " AND d.jenis_produk_id=$produk_filter";
+if ($kelompok_filter !== '') $where .= " AND d.nama_kelompok='" . $db->real_escape_string($kelompok_filter) . "'";
 
 $agg = $db->query("
     SELECT
@@ -68,7 +70,7 @@ require_once 'header.php';
 <div class="card mb-4">
   <div class="card-body py-2">
     <form method="GET" class="row g-2 align-items-end">
-      <div class="col-md-3">
+      <div class="col-md-6 col-lg-2">
         <label class="form-label mb-1" style="font-size:12px">Kabupaten</label>
         <select name="kab_id" class="form-select form-select-sm">
           <option value="">Semua Kabupaten</option>
@@ -77,7 +79,7 @@ require_once 'header.php';
           <?php endwhile; ?>
         </select>
       </div>
-      <div class="col-md-3">
+      <div class="col-md-6 col-lg-2">
         <label class="form-label mb-1" style="font-size:12px">Penyuluh</label>
         <select name="penyuluh_id" class="form-select form-select-sm">
           <option value="">Semua Penyuluh</option>
@@ -86,7 +88,7 @@ require_once 'header.php';
           <?php endwhile; ?>
         </select>
       </div>
-      <div class="col-md-3">
+      <div class="col-md-6 col-lg-2">
         <label class="form-label mb-1" style="font-size:12px">Produk</label>
         <select name="produk_id" class="form-select form-select-sm">
           <option value="">Semua Produk</option>
@@ -95,10 +97,14 @@ require_once 'header.php';
           <?php endwhile; ?>
         </select>
       </div>
-      <div class="col-md-2">
+      <div class="col-md-6 col-lg-2">
+        <label class="form-label mb-1" style="font-size:12px">KTH / Kelompok</label>
+        <input type="text" name="kelompok" class="form-control form-control-sm" placeholder="Nama KTH..." value="<?=htmlspecialchars($kelompok_filter)?>">
+      </div>
+      <div class="col-md-3 col-lg-2">
         <button type="submit" class="btn btn-primary btn-sm w-100"><i class="bi bi-search me-1"></i>Filter</button>
       </div>
-      <div class="col-md-1">
+      <div class="col-md-3 col-lg-2">
         <a href="transaksi.php" class="btn btn-outline-secondary btn-sm w-100">Reset</a>
       </div>
     </form>

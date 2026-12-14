@@ -101,6 +101,9 @@ $appLogoOk = is_file($appLogoPath);
     <a href="laporan_realisasi_penyuluh.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='laporan_realisasi_penyuluh.php')?'active':'' ?>">
       <i class="bi bi-person-lines-fill"></i> Realisasi per Penyuluh
     </a>
+    <a href="laporan_kth.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='laporan_kth.php')?'active':'' ?>">
+      <i class="bi bi-people-fill"></i> Realisasi per KTH
+    </a>
     <a href="transaksi.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='transaksi.php')?'active':'' ?>">
       <i class="bi bi-table"></i> Detail Transaksi
     </a>

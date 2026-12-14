@@ -80,6 +80,139 @@ $grand_total = (float) ($summary['total_nte'] ?? 0);
 $jumlah_kth  = (int) ($summary['jumlah_kth'] ?? 0);
 $jumlah_trx  = (int) ($summary['jumlah_transaksi'] ?? 0);
 
+// ── Export Excel ─────────────────────────────────────────────────────────────
+if (($_GET['export'] ?? '') === 'excel') {
+    if (!class_exists('\PhpOffice\PhpSpreadsheet\Spreadsheet')) {
+        die('PhpSpreadsheet tidak tersedia. Jalankan composer install terlebih dahulu.');
+    }
+
+    $exportRows = [];
+    $resExport = $db->query($dataSql);
+    if ($resExport) {
+        $exportRows = $resExport->fetch_all(MYSQLI_ASSOC);
+    }
+
+    $kab_label = 'Semua Kabupaten';
+    $kab_slug = '';
+    if ($kab_filter) {
+        $kabRow = $db->query("SELECT nama_kabupaten FROM kabupaten WHERE id = " . (int) $kab_filter)->fetch_assoc();
+        if ($kabRow) {
+            $kab_label = $kabRow['nama_kabupaten'];
+            $kab_slug = '-' . preg_replace('/[^A-Za-z0-9]+/', '-', $kabRow['nama_kabupaten']);
+        }
+    }
+
+    $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+    $sheet = $spreadsheet->getActiveSheet();
+    $sheet->setTitle('Realisasi KTH ' . $tahun_filter);
+
+    $lastCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(9);
+    $sheet->mergeCells('A1:' . $lastCol . '1');
+    $sheet->setCellValue('A1', 'Realisasi NTE per KTH (Kelompok Tani Hutan) — Tahun ' . $tahun_filter);
+    $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(14)->getColor()->setARGB('FFFFFFFF');
+    $sheet->getStyle('A1:' . $lastCol . '1')
+        ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+        ->getStartColor()->setARGB('FF1E6F5C');
+    $sheet->getRowDimension(1)->setRowHeight(26);
+
+    $sheet->mergeCells('A2:' . $lastCol . '2');
+    $sheet->setCellValue('A2', APP_BRAND_ORG . ' | Kabupaten: ' . $kab_label
+        . ' | Pencarian: ' . ($search !== '' ? $search : '-')
+        . ' | Diunduh: ' . date('d-m-Y H:i'));
+    $sheet->getStyle('A2')->getFont()->setItalic(true)->setSize(9);
+
+    $headerRow = 3;
+    $headers = [
+        'No',
+        'Nama KTH',
+        'Kabupaten',
+        'Jml. Penyuluh',
+        'Nama Penyuluh',
+        'Jml. Transaksi',
+        'Jml. Produk',
+        'Total NTE (Rp)',
+        'Kontribusi (%)',
+    ];
+    $sheet->fromArray($headers, null, 'A' . $headerRow);
+    $sheet->getStyle('A' . $headerRow . ':' . $lastCol . $headerRow)->getFont()->setBold(true)
+        ->getColor()->setARGB('FFFFFFFF');
+    $sheet->getStyle('A' . $headerRow . ':' . $lastCol . $headerRow)
+        ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+        ->getStartColor()->setARGB('FF2F855A');
+    $sheet->getStyle('A' . $headerRow . ':' . $lastCol . $headerRow)
+        ->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+    $sheet->getStyle('A' . $headerRow . ':' . $lastCol . $headerRow)->getAlignment()->setVertical(
+        \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER
+    );
+
+    $rowNo = $headerRow + 1;
+    $sumTrx = 0;
+    foreach ($exportRows as $idx => $r) {
+        $nte = (float) $r['total_nte'];
+        $pct = $grand_total > 0 ? ($nte / $grand_total * 100) : 0;
+        $sumTrx += (int) $r['jumlah_transaksi'];
+
+        $sheet->setCellValueExplicit('A' . $rowNo, $idx + 1, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+        $sheet->setCellValueExplicit('B' . $rowNo, (string) $r['nama_kelompok'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('C' . $rowNo, (string) $r['nama_kabupaten'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('D' . $rowNo, (int) $r['jumlah_penyuluh'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+        $sheet->setCellValueExplicit('E' . $rowNo, (string) ($r['daftar_penyuluh'] ?? ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+        $sheet->setCellValueExplicit('F' . $rowNo, (int) $r['jumlah_transaksi'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+        $sheet->setCellValueExplicit('G' . $rowNo, (int) $r['jumlah_produk'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+        $sheet->setCellValueExplicit('H' . $rowNo, $nte, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+        $sheet->setCellValueExplicit('I' . $rowNo, $pct, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+
+        $sheet->getStyle('H' . $rowNo)->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('I' . $rowNo)->getNumberFormat()->setFormatCode('0.00"%"');
+        $sheet->getStyle('A' . $rowNo . ':' . $lastCol . $rowNo)
+            ->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+        $sheet->getStyle('D' . $rowNo . ':G' . $rowNo)->getAlignment()->setHorizontal(
+            \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER
+        );
+        $rowNo++;
+    }
+
+    // Baris total keseluruhan (sesuai filter aktif).
+    $sheet->setCellValue('A' . $rowNo, 'TOTAL');
+    $sheet->setCellValueExplicit('F' . $rowNo, $sumTrx, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+    $sheet->setCellValueExplicit('H' . $rowNo, $grand_total, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+    $sheet->setCellValueExplicit('I' . $rowNo, $grand_total > 0 ? 100 : 0, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_NUMERIC);
+    $sheet->getStyle('H' . $rowNo)->getNumberFormat()->setFormatCode('#,##0');
+    $sheet->getStyle('I' . $rowNo)->getNumberFormat()->setFormatCode('0.00"%"');
+    $sheet->getStyle('A' . $rowNo . ':' . $lastCol . $rowNo)->getFont()->setBold(true);
+    $sheet->getStyle('A' . $rowNo . ':' . $lastCol . $rowNo)
+        ->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)
+        ->getStartColor()->setARGB('FFF0FAF6');
+    $sheet->getStyle('A' . $rowNo . ':' . $lastCol . $rowNo)
+        ->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+
+    $sheet->getColumnDimension('A')->setWidth(6);
+    $sheet->getColumnDimension('B')->setWidth(32);
+    $sheet->getColumnDimension('C')->setWidth(16);
+    $sheet->getColumnDimension('D')->setWidth(13);
+    $sheet->getColumnDimension('E')->setWidth(45);
+    $sheet->getColumnDimension('F')->setWidth(14);
+    $sheet->getColumnDimension('G')->setWidth(12);
+    $sheet->getColumnDimension('H')->setWidth(20);
+    $sheet->getColumnDimension('I')->setWidth(14);
+    $sheet->freezePane('A' . ($headerRow + 1));
+    $sheet->getStyle('B' . ($headerRow + 1) . ':B' . max($headerRow + 1, $rowNo - 1))
+        ->getAlignment()->setWrapText(false);
+    $sheet->getStyle('E' . ($headerRow + 1) . ':E' . max($headerRow + 1, $rowNo - 1))
+        ->getAlignment()->setWrapText(false);
+
+    $fname = 'Realisasi-KTH-' . $tahun_filter . $kab_slug . '.xlsx';
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . addcslashes($fname, '\\"') . '"; filename*=UTF-8\'\'' . rawurlencode($fname));
+    header('Cache-Control: max-age=0');
+    $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+    $writer->save('php://output');
+    exit;
+}
+
 $tahun_list = $db->query("SELECT DISTINCT CAST(tahun AS UNSIGNED) AS tahun FROM data_nte ORDER BY tahun DESC");
 $tahun_rows = $tahun_list ? $tahun_list->fetch_all(MYSQLI_ASSOC) : [];
 if (!$tahun_rows) {
@@ -95,6 +228,13 @@ function kth_page_url(int $targetPage, array $queryBase): string {
     $query['page'] = $targetPage;
     return 'laporan_kth.php?' . http_build_query($query);
 }
+$exportUrl = 'laporan_kth.php?' . http_build_query([
+    'export' => 'excel',
+    'tahun'  => $tahun_filter,
+    'kab_id' => $kab_filter,
+    'search' => $search,
+    'sort'   => $sort,
+]);
 
 require_once 'header.php';
 ?>
@@ -190,7 +330,12 @@ require_once 'header.php';
 <div class="card">
   <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
     <h6><i class="bi bi-people-fill me-2 text-success"></i>Realisasi per KTH - <?= $tahun_filter ?></h6>
-    <span class="badge bg-light text-dark border"><?= number_format($totalRows, 0, ',', '.') ?> KTH</span>
+    <div class="d-flex align-items-center gap-2">
+      <span class="badge bg-light text-dark border"><?= number_format($totalRows, 0, ',', '.') ?> KTH</span>
+      <a href="<?= h($exportUrl) ?>" class="btn btn-outline-success btn-sm" title="Download data sesuai filter aktif">
+        <i class="bi bi-file-earmark-excel me-1"></i>Export Excel
+      </a>
+    </div>
   </div>
   <div class="card-body p-0">
     <?php if (!$kth_rows): ?>

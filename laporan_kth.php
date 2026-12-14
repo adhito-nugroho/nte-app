@@ -86,7 +86,7 @@ if (!$tahun_rows) {
     $tahun_rows = [['tahun' => $tahun_filter]];
 }
 
-$kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
+$kabupaten_list = kabupaten_dengan_realisasi($tahun_filter);
 
 $queryBase = $_GET;
 unset($queryBase['page']);
@@ -115,9 +115,9 @@ require_once 'header.php';
         <label class="form-label mb-1" style="font-size:12px">Kabupaten</label>
         <select name="kab_id" class="form-select form-select-sm">
           <option value="">Semua Kabupaten</option>
-          <?php $kabupaten_list->data_seek(0); while ($k = $kabupaten_list->fetch_assoc()): ?>
+          <?php foreach ($kabupaten_list as $k): ?>
           <option value="<?= (int) $k['id'] ?>" <?= (int) $k['id'] === $kab_filter ? 'selected' : '' ?>><?= h($k['nama_kabupaten']) ?></option>
-          <?php endwhile; ?>
+          <?php endforeach; ?>
         </select>
       </div>
       <div class="col-md-3">

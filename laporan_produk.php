@@ -7,7 +7,7 @@ $tahun_filter = isset($_GET['tahun']) ? (int) $_GET['tahun'] : (int) date('Y');
 $kab_filter = isset($_GET['kab_id']) ? (int)$_GET['kab_id'] : 0;
 $kat_filter = isset($_GET['kat_id']) ? (int)$_GET['kat_id'] : 0;
 
-$kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
+$kabupaten_list = kabupaten_dengan_realisasi($tahun_filter);
 $tahun_list = $db->query("SELECT DISTINCT tahun FROM data_nte ORDER BY tahun DESC");
 $kat_list = $db->query("SELECT id, nama_kategori FROM kategori_produk ORDER BY nama_kategori");
 
@@ -145,9 +145,9 @@ window.tailwind.config = { corePlugins: { preflight: false } };
         <label class="form-label mb-1" style="font-size:12px">Kabupaten</label>
         <select name="kab_id" class="form-select form-select-sm">
           <option value="">Semua Kabupaten</option>
-          <?php $kabupaten_list->data_seek(0); while($k=$kabupaten_list->fetch_assoc()): ?>
+          <?php foreach ($kabupaten_list as $k): ?>
           <option value="<?=$k['id']?>" <?=$k['id']==$kab_filter?'selected':''?>><?=$k['nama_kabupaten']?></option>
-          <?php endwhile; ?>
+          <?php endforeach; ?>
         </select>
       </div>
       <div class="col-md-3">

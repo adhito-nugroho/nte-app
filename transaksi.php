@@ -12,7 +12,7 @@ $perPage = 25;
 $offset = ($page - 1) * $perPage;
 
 
-$kabupaten_list = $db->query("SELECT id, nama_kabupaten FROM kabupaten ORDER BY nama_kabupaten");
+$kabupaten_list = kabupaten_dengan_realisasi();
 $penyuluh_list = $db->query("SELECT id, nama_penyuluh FROM penyuluh WHERE aktif=1 ORDER BY nama_penyuluh");
 $produk_list = $db->query("SELECT id, nama_produk FROM jenis_produk ORDER BY nama_produk");
 
@@ -74,9 +74,9 @@ require_once 'header.php';
         <label class="form-label mb-1" style="font-size:12px">Kabupaten</label>
         <select name="kab_id" class="form-select form-select-sm">
           <option value="">Semua Kabupaten</option>
-          <?php while($k = $kabupaten_list->fetch_assoc()): ?>
+          <?php foreach($kabupaten_list as $k): ?>
             <option value="<?=$k['id']?>" <?=$k['id']==$kab_filter?'selected':''?>><?=htmlspecialchars($k['nama_kabupaten'])?></option>
-          <?php endwhile; ?>
+          <?php endforeach; ?>
         </select>
       </div>
       <div class="col-md-6 col-lg-2">

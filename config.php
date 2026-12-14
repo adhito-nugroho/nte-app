@@ -45,6 +45,23 @@ function h($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+// ── Kabupaten yang punya realisasi ────────────────────────────────
+// Dipakai untuk dropdown filter laporan agar kabupaten tanpa transaksi
+// (mis. sisa import data se-Jawa Timur) tidak ikut tampil.
+// $tahun = 0 berarti semua tahun.
+function kabupaten_dengan_realisasi(int $tahun = 0): array {
+    $db = getDB();
+    $cond = $tahun > 0 ? "WHERE CAST(d.tahun AS UNSIGNED) = " . (int) $tahun : '';
+    $res = $db->query("
+        SELECT DISTINCT k.id, k.nama_kabupaten
+        FROM data_nte d
+        JOIN kabupaten k ON k.id = d.kabupaten_id
+        $cond
+        ORDER BY k.nama_kabupaten
+    ");
+    return $res ? $res->fetch_all(MYSQLI_ASSOC) : [];
+}
+
 // ── Wilayah kerja CDK ─────────────────────────────────────────────
 // Aplikasi ini hanya membina kabupaten di wilayah CDK Bojonegoro.
 // Dipakai untuk menandai & membersihkan penyuluh hasil import yang

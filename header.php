@@ -111,6 +111,9 @@ $appLogoOk = is_file($appLogoPath);
     <a href="merge_penyuluh.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='merge_penyuluh.php')?'active':'' ?>">
       <i class="bi bi-intersect"></i> Gabung Duplikat
     </a>
+    <a href="bersihkan_penyuluh.php" class="nav-link <?= (basename($_SERVER['PHP_SELF'])=='bersihkan_penyuluh.php')?'active':'' ?>">
+      <i class="bi bi-person-x"></i> Bersihkan Penyuluh
+    </a>
   </div>
   <div class="sidebar-footer">
     <div style="color:#718096;font-weight:600;margin-bottom:4px"><?= h(APP_BRAND_ORG) ?></div>

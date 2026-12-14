@@ -101,6 +101,9 @@ require_once 'header.php';
   <a href="merge_penyuluh.php" class="btn btn-outline-warning btn-sm">
     <i class="bi bi-intersect me-1"></i>Gabung Duplikat
   </a>
+  <a href="bersihkan_penyuluh.php" class="btn btn-outline-danger btn-sm">
+    <i class="bi bi-person-x me-1"></i>Bersihkan Penyuluh
+  </a>
   <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modalTambah">
     <i class="bi bi-plus-lg me-1"></i>Tambah Penyuluh
   </button>

@@ -45,6 +45,32 @@ function h($value) {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
+// ── Wilayah kerja CDK ─────────────────────────────────────────────
+// Aplikasi ini hanya membina kabupaten di wilayah CDK Bojonegoro.
+// Dipakai untuk menandai & membersihkan penyuluh hasil import yang
+// kadang mencakup seluruh Jawa Timur.
+function normalize_nama_kabupaten(string $nama): string {
+    $s = strtolower(trim($nama));
+    $s = preg_replace('/^(kabupaten|kab\.?|kota)\s+/u', '', $s);
+    return (string) preg_replace('/[^a-z0-9]+/u', '', $s);
+}
+
+function cdk_wilayah_kabupaten(): array {
+    return ['Bojonegoro', 'Tuban', 'Lamongan', 'Gresik'];
+}
+
+function cdk_wilayah_kabupaten_norm(): array {
+    static $norm = null;
+    if ($norm === null) {
+        $norm = array_map('normalize_nama_kabupaten', cdk_wilayah_kabupaten());
+    }
+    return $norm;
+}
+
+function is_kabupaten_cdk(string $nama): bool {
+    return in_array(normalize_nama_kabupaten($nama), cdk_wilayah_kabupaten_norm(), true);
+}
+
 // ── Target Kabupaten ──────────────────────────────────────────────
 // Data awal mengikuti dokumen "Rekap Komoditas per Kabupaten (Rupiah)".
 // Format baris: [urutan, komoditas, bojonegoro, tuban, lamongan, gresik].
